@@ -31,9 +31,9 @@ open import Core.Arrows
 \author{fredrikbakke}
 
 \p{
-Given an arrow #{f \colon A \to B}, a \em{dependent arrow} over #{f} is a family of arrows
-over its domain, #{g \colon \Pi1{b : B}{X(b) \to Y(b)}}. Given such a dependent arrow, then a
-\em{dependent morphism of arrows} is a pair of dependent functions
+Given an arrow #{f \colon A \to B}, a \em{dependent arrow} over #{f} is a family of
+arrows #{g \colon \Pi1{a : A}{X(a) \to Y(f(a))}}. Given such a dependent arrow, then
+a \em{dependent morphism of arrows} is a pair of dependent functions
 #{i \colon \Pi1{b : B}{Y(b)}} and #{j \colon \Pi1{a : A}{X (f(a))}} so that #{i \circ f \sim g \circ j}.
 }
 
@@ -43,17 +43,17 @@ module _
   {A : Type 𝓤1}
   {B : Type 𝓤2}
   (f : A → B)
-  {X : B → Type 𝓤3}
+  {X : A → Type 𝓤3}
   {Y : B → Type 𝓤4}
-  (g : (b : B) → X b → Y b)
+  (g : (a : A) → X a → Y (f a))
   where
 
   record Arrow-Π : Type (𝓤1 ⊔ 𝓤2 ⊔ 𝓤3 ⊔ 𝓤4) where
     constructor mk-amap
     field
-      top : (a : A) → X (f a)
+      top : (a : A) → X a
       bot : (b : B) → Y b
-      comm : precomp-Π Y f bot ~ postcomp-Π (λ a → g (f a)) top
+      comm : precomp-Π Y f bot ~ postcomp-Π g top
 
   unquoteDecl Arrow-Π-repr≊ Arrow-Π-repr≃
     = make-record-repr Arrow-Π-repr≊ Arrow-Π-repr≃ (quote Arrow-Π)
@@ -76,35 +76,37 @@ module _
   {A : Type 𝓤1}
   {B : Type 𝓤2}
   {f : A → B}
-  {X : B → Type 𝓤3}
+  {X : A → Type 𝓤3}
   {Y : B → Type 𝓤4}
-  {g : (b : B) → X b → Y b}
+  {g : (a : A) → X a → Y (f a)}
   where
 
   Arrow-Π-cone
-    : Cone (mk-cospan ((a : A) → Y (f a))
-                      (precomp-Π Y f)
-                      (postcomp-Π (λ a → g (f a))))
-           (Arrow-Π f g)
+    : Cone
+        (mk-cospan
+          ((a : A) → Y (f a))
+          (precomp-Π Y f)
+          (postcomp-Π g))
+        (Arrow-Π f g)
   Arrow-Π-cone .Cone.i p = Arrow-Π.bot p
   Arrow-Π-cone .Cone.j p = Arrow-Π.top p
   Arrow-Π-cone .Cone.filler p = funext→ (Arrow-Π.comm p)
 
   Arrow-Π≃pullback-repr
     : Arrow-Π f g
-    ≃ Pullback (precomp-Π Y f) (postcomp-Π (λ a → g (f a)))
+    ≃ Pullback (precomp-Π Y f) (postcomp-Π g)
   Arrow-Π≃pullback-repr
     = Arrow-Π f g
         ≃⟨ Arrow-Π-repr≃ f g ⟩
-      Σ[ t ∶ ((a : A) → X (f a)) ]
+      Σ[ t ∶ ((a : A) → X a) ]
       Σ[ b ∶ ((b : B) → Y b) ]
-       (precomp-Π Y f b ~ postcomp-Π (λ a → g (f a)) t)
+       (precomp-Π Y f b ~ postcomp-Π g t)
         ≃⟨ Σ-comm ⟩
       Σ[ b ∶ ((b : B) → Y b) ]
-      Σ[ t ∶ ((a : A) → X (f a)) ]
-       (precomp-Π Y f b ~ postcomp-Π (λ a → g (f a)) t)
+      Σ[ t ∶ ((a : A) → X a) ]
+       (precomp-Π Y f b ~ postcomp-Π g t)
         ≃⟨ Σ-snd-≃ (λ _ → Σ-snd-≃ λ _ → (funext≃ e⁻¹)) ⟩
-      Pullback (precomp-Π Y f) (postcomp-Π (λ a → g (f a)))
+      Pullback (precomp-Π Y f) (postcomp-Π g)
         ≃∎
 
   Arrow-Π≃pullback-repr~gap
@@ -119,7 +121,7 @@ module _
 
   Arrow-Π≃pullback
     : Arrow-Π f g
-    ≃ Pullback (precomp-Π Y f) (postcomp-Π (λ a → g (f a)))
+    ≃ Pullback (precomp-Π Y f) (postcomp-Π g)
   Arrow-Π≃pullback
     = mk≃ (gap Arrow-Π-cone) (Arrow-Π-is-pullback)
 }
@@ -133,19 +135,24 @@ module _
 
 \agda{
 module _
-  {𝓤 𝓥 𝓦 𝓛} {A : Type 𝓤} {B : Type 𝓥} {f : A → B}
-  {X : B → Type 𝓦} {Y : B → Type 𝓛} {g : (b : B) → X b → Y b}
+  {𝓤1 𝓤2 𝓤3 𝓤4 : Level}
+  {A : Type 𝓤1}
+  {B : Type 𝓤2}
+  {f : A → B}
+  {X : A → Type 𝓤3}
+  {Y : B → Type 𝓤4}
+  {g : (a : A) → X a → Y (f a)}
   where
 
   coherence-Arrow-Π-path
-    : (G H : Arrow-Π f g)
+    : (G H : Arrow-Π f {Y = Y} g)
     → Arrow-Π.top G ~ Arrow-Π.top H
     → Arrow-Π.bot G ~ Arrow-Π.bot H
-    → Type (𝓤 ⊔ 𝓛)
+    → Type (𝓤1 ⊔ 𝓤4)
   coherence-Arrow-Π-path (mk-amap t b H) (mk-amap t' b' H') p q
-    = H ∙h ((λ {a} → g (f a)) ◃h p) ~ q ▹h f ∙h H'
+    = H ∙h ((λ {a} → g a) ◃h p) ~ q ▹h f ∙h H'
 
-  Arrow-Π-path : ∀ (G H : Arrow-Π f g) → Type (𝓤 ⊔ 𝓥 ⊔ 𝓦 ⊔ 𝓛)
+  Arrow-Π-path : ∀ (G H : Arrow-Π f g) → Type (𝓤1 ⊔ 𝓤2 ⊔ 𝓤3 ⊔ 𝓤4)
   Arrow-Π-path G H
     = Σ[ p ∶ Arrow-Π.top G ~ Arrow-Π.top H ]
       Σ[ q ∶ Arrow-Π.bot G ~ Arrow-Π.bot H ]
@@ -156,7 +163,7 @@ module _
 
   Arrow-Π-path-is-Reflexive-ppred
     : ∀ (G : Arrow-Π f g)
-      → Reflexive-ppred (Arrow-Π f g) G (𝓤 ⊔ 𝓥 ⊔ 𝓦 ⊔ 𝓛)
+      → Reflexive-ppred (Arrow-Π f g) G (𝓤1 ⊔ 𝓤2 ⊔ 𝓤3 ⊔ 𝓤4)
   Arrow-Π-path-is-Reflexive-ppred G
     = (Arrow-Π-path G , Arrow-Π-path-refl)
 
@@ -204,10 +211,14 @@ module _
 
 \agda{
 module _
-  {𝓤 𝓥 𝓦 𝓜} {A : Type 𝓤} {B : Type 𝓥}
-  {X : B → Type 𝓦} {Y : B → Type 𝓜}
-  {f : A → B} {g : (b : B) → X b → Y b}
-  {S T : Arrow-Π f g}
+  {𝓤1 𝓤2 𝓤3 𝓤4 : Level}
+  {A : Type 𝓤1}
+  {B : Type 𝓤2}
+  {f : A → B}
+  {X : A → Type 𝓤3}
+  {Y : B → Type 𝓤4}
+  {g : (a : A) → X a → Y (f a)}
+  {S T : Arrow-Π f {Y = Y} g}
   (let H = Arrow-Π.comm S)
   (let K = Arrow-Π.comm T)
   where
@@ -216,12 +227,12 @@ module _
     : (p q : Arrow-Π-path S T)
     → p .fst ~ q .fst
     → p .snd .fst ~ q .snd .fst
-    → Type (𝓤 ⊔ 𝓜)
+    → Type (𝓤1 ⊔ 𝓤4)
   coherence-Arrow-Π-path² (p , q , C) (p' , q' , C') P Q
-    = C ∙h ((Q ∘ f) ▸h K) ~ (H ◂h ((λ {a} → ap (g (f a))) ◃h P)) ∙h C'
+    = C ∙h ((Q ∘ f) ▸h K) ~ (H ◂h ((λ {a} → ap (g a)) ◃h P)) ∙h C'
 
   Arrow-Π-path²
-    : (p q : Arrow-Π-path S T) → Type (𝓤 ⊔ 𝓥 ⊔ 𝓦 ⊔ 𝓜)
+    : (p q : Arrow-Π-path S T) → Type (𝓤1 ⊔ 𝓤2 ⊔ 𝓤3 ⊔ 𝓤4)
   Arrow-Π-path² p q
     = Σ[ P ∶ p .fst ~ q .fst ]
       Σ[ Q ∶ p .snd .fst ~ q .snd .fst ]
@@ -268,23 +279,27 @@ module _
 
 \agda{
 module _
-  {𝓤 𝓥 𝓦 𝓜}
-  {A : Type 𝓤} {B : Type 𝓥} {f : A → B}
-  {X : B → Type 𝓦} {Y : B → Type 𝓜} {g : (b : B) → X b → Y b}
+  {𝓤1 𝓤2 𝓤3 𝓤4 : Level}
+  {A : Type 𝓤1}
+  {B : Type 𝓤2}
+  {f : A → B}
+  {X : A → Type 𝓤3}
+  {Y : B → Type 𝓤4}
+  {g : (a : A) → X a → Y (f a)}
   where
 
   coherence-concat-Arrow-Π-path
-    : {S T U : Arrow-Π f g}
+    : {S T U : Arrow-Π f {Y = Y} g}
     → (p : Arrow-Π-path S T) (q : Arrow-Π-path T U)
     → coherence-Arrow-Π-path S U (p .fst ∙h q .fst) (p .snd .fst ∙h q .snd .fst)
   coherence-concat-Arrow-Π-path {S} {T} {U} (p , q , C) (p' , q' , C')
-    = (Arrow-Π.comm S ◂h ◃h∙ (λ {a} → g (f a)) p p')
+    = (Arrow-Π.comm S ◂h ◃h∙ (λ {a} → g a) p p')
     ∙h ( ∙h-assoc
           (Arrow-Π.comm S)
-          ((λ {a} → g (f a)) ◃h p)
-          ((λ {a} → g (f a)) ◃h p') h⁻¹)
-    ∙h (C ▸h ((λ {a} → g (f a)) ◃h p'))
-    ∙h (∙h-assoc (q ▹h f) (Arrow-Π.comm T) ((λ {a} → g (f a)) ◃h p'))
+          ((λ {a} → g a) ◃h p)
+          ((λ {a} → g a) ◃h p') h⁻¹)
+    ∙h (C ▸h ((λ {a} → g a) ◃h p'))
+    ∙h (∙h-assoc (q ▹h f) (Arrow-Π.comm T) ((λ {a} → g a) ◃h p'))
     ∙h ((q ▹h f) ◂h C')
     ∙h (∙h-assoc (q ▹h f) (q' ▹h f) (Arrow-Π.comm U) h⁻¹)
 
@@ -304,7 +319,7 @@ module _
       ( λ D → (p , q , D))
       ( funext→
         ( ∙h-cancel-left
-            ( ∙h-assoc-refl-middle (Arrow-Π.comm S) ((λ {a} → g (f a)) ◃h p))
+            ( ∙h-assoc-refl-middle (Arrow-Π.comm S) ((λ {a} → g a) ◃h p))
             ( (~refl ◂h C) ∙h ~refl)
         ∙h ∙h-reflr (~refl ◂h C)
         ∙h ~refl◂h C))

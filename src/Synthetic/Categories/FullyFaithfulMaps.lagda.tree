@@ -40,15 +40,22 @@ open import Core.SurjectiveMaps
 }
 
 \subtree[stt-00G3]{
-\title{Fully faithful maps in terms of the action on morphisms}
+\title{Maps whose action on morphisms is an equivalence}
 \taxon{Definition}
 \author{samueltoth}
 \contributor{fredrikbakke}
 \date{2026-03-11}
 
-\p{A map #{F \colon A \to B} is called \em{fully faithful} if its
+\p{
+A map #{F \colon A \to B} is called a \em{hom equivalence} if its
 [action on synthetic morphisms](stt-00CE) #{\Hom_A(a,b) \to \Hom_B(F(a), F(b))} is an
-equivalence.
+equivalence for all #{a,b : A}.
+}
+
+\p{
+Such maps are also known as fully faithful maps, but we reserve this term for the
+class of maps which satisfy the equivalent condition that they are right orthogonal
+to the boundary inclusion of the interval.
 }
 
 \agda{
@@ -65,7 +72,7 @@ Hom-equiv←is-hom-equiv {f = f} ff = mk≃ (ap-hom f) ff
 }
 
 \subtree[stt-00LR]{
-\title{Fully faithful maps as a right orthogonal class}
+\title{Hom equivalences as a right orthogonal class}
 \taxon{Definition}
 \date{2026-04-05}
 \author{fredrikbakke}
@@ -100,7 +107,7 @@ open FF public using () renaming
 }
 
 \subtree[stt-00G4]{
-\title{Equivalences are fully faithful}
+\title{Equivalences are hom equivalences}
 \taxon{Lemma}
 \author{samueltoth}
 \date{2026-03-11}
@@ -143,7 +150,7 @@ module _ {𝓤 𝓥} {A : Type 𝓤} {B : Type 𝓥} where
 }
 
 \subtree[stt-00LV]{
-\title{Equivalence of definitions of fully faithful maps}
+\title{Equivalence between hom equivalences and fully faithful maps}
 \taxon{Theorem}
 \author{fredrikbakke}
 \date{2026-04-05}
@@ -177,7 +184,7 @@ an equivalence.
 }
 
 \agda{
-module CompareFF {𝓤 𝓥 : Level} {A : Type 𝓤} {B : Type 𝓥} (f : A → B) where
+module _ {𝓤 𝓥} {A : Type 𝓤} {B : Type 𝓥} (f : A → B) where
 
   TotalHom←arr-map-∂Δ¹-incl
     : Arrow-map ∂Δ¹-incl f
@@ -247,42 +254,31 @@ module CompareFF {𝓤 𝓥 : Level} {A : Type 𝓤} {B : Type 𝓥} (f : A → 
                 ∙ ∙-reflr _)
     qeqv ._≊_.fwd-qinv .snd .snd (x , y , h) = sym (arr-map-∂Δ¹-incl←TotalHom-sec x y h)
 
-  total-ap-hom
-    : Σ[ x y ∶ A ] Hom A x y
-    → Σ[ x y ∶ A ] Hom B (f x) (f y)
-  total-ap-hom = total-map λ x → total-map λ y → ap-hom f {x} {y}
-
-  total-ap-hom-square
-    : Arrow-map (pullback-power ∂Δ¹-incl f) total-ap-hom
-  total-ap-hom-square .Arrow-map.top = total-hom ._≃_.fwd
-  total-ap-hom-square .Arrow-map.bot = TotalHom←arr-map-∂Δ¹-incl
-  total-ap-hom-square .Arrow-map.comm l = refl
-
-  total-ap-hom-square-is-equiv : is-Arrow-equiv total-ap-hom-square
-  total-ap-hom-square-is-equiv
-    = total-hom ._≃_.fwd-is-equiv
-    , arr-map-∂Δ¹-incl≃TotalHom ._≃_.fwd-is-equiv
+  pullback-power-∂Δ¹-incl≃total-ap-hom
+    : Arrow-equiv
+        (pullback-power ∂Δ¹-incl f)
+        (total-map (λ x → total-map (λ y → ap-hom f {x} {y})))
+  pullback-power-∂Δ¹-incl≃total-ap-hom
+    = mk-arr-equiv total-hom arr-map-∂Δ¹-incl≃TotalHom ~refl
 
 module _ {𝓤 𝓥} {A : Type 𝓤} {B : Type 𝓥} {f : A → B} where
 
   is-hom-equiv←is-ff : is-ff f → is-hom-equiv f
   is-hom-equiv←is-ff ι⊥f {x} {y}
     = is-fibrewise-equiv←is-total-equiv
-        (is-fibrewise-equiv←is-total-equiv
-            (tgt-is-equiv←Arrow-equiv
-              ( CompareFF.total-ap-hom-square f
-              , CompareFF.total-ap-hom-square-is-equiv f)
-              (ι⊥f tt))
-          (x))
+        ( is-fibrewise-equiv←is-total-equiv
+            ( tgt-is-equiv←Arrow-equiv
+                (pullback-power-∂Δ¹-incl≃total-ap-hom f)
+                (ι⊥f tt))
+            (x))
         (y)
 
   is-ff←is-hom-equiv : is-hom-equiv f → is-ff f
   is-ff←is-hom-equiv ap-hom-is-eqv _
     = src-is-equiv←Arrow-equiv
-          ( CompareFF.total-ap-hom-square f
-          , CompareFF.total-ap-hom-square-is-equiv f)
-          (is-total-equiv←is-fibrewise-equiv λ x →
-             is-total-equiv←is-fibrewise-equiv λ y → ap-hom-is-eqv {x} {y})
+        (pullback-power-∂Δ¹-incl≃total-ap-hom f)
+        ( is-total-equiv←is-fibrewise-equiv (λ x
+          → is-total-equiv←is-fibrewise-equiv (λ y → ap-hom-is-eqv {x} {y})))
 
   is-ff↔is-hom-equiv : is-ff f ↔ is-hom-equiv f
   is-ff↔is-hom-equiv = (is-hom-equiv←is-ff , is-ff←is-hom-equiv)
@@ -437,8 +433,8 @@ module _ {𝓤 𝓥} {A : Type 𝓤} {B : Type 𝓥} {f : A → B} where
 \date{2026-05-14}
 
 \p{
-Given a fully faithful map #{F \colon A \to B} and a morphism #{f : \Hom_A(a,b)} then if
-#{F(f)} is a split mono/split epi/iso then so is #{f}.
+Given a fully faithful map #{F \colon A \to B} and a morphism #{f : \Hom_A(a,b)} then
+if #{F(f)} is a split mono/split epi/iso then so is #{f}.
 }
 
 \proof{
@@ -449,9 +445,9 @@ cases are dual to one another, so we'll focus on the split mono case.
 
 \p{
 Let #{r'} be such that #{r' \circ F(f) = \id}. Since the action on morphisms of #{F}
-has a section there is a morphism #{r : \Hom_A(b,a)} such that #{F(r) = r'}.
-Now, by injectivity of the functorial action it suffices to show
-#{F(r \circ f) = F(\id)}, which is easy to see by functoriality:
+has a section there is a morphism #{r : \Hom_A(b,a)} such that #{F(r) = r'}. Now, by
+injectivity of the functorial action it suffices to show #{F(r \circ f) = F(\id)},
+which is easy to see by functoriality:
 ##{F(r \circ f) = F(r) \circ F(f) = r' \circ F(f) = \id = F(\id).}
 }
 }
@@ -502,15 +498,13 @@ module _
         .snd
 }
 
-\p{
-Finally we register the theorems for fully faithful maps.
-}
+\p{Finally we register the theorems for hom equivalences.}
 
 \agda{
 module _
   {𝓤 𝓥 : Level} {A : Type 𝓤} {B : Type 𝓥}
   (𝐴 : is-segal A) (𝐵 : is-segal B)
-  {F : A → B} (F-is-ff : is-hom-equiv F)
+  {F : A → B} (F-is-hom-equiv : is-hom-equiv F)
   {a b : A} {f : Hom A a b}
   where
 
@@ -518,17 +512,17 @@ module _
     : split-mono-witness (ap-hom F f) → split-mono-witness f
   reflects-split-monos←is-hom-equiv (r' , η')
     = split-mono-witness←ap-hom-fibre 𝐴 𝐵
-        (unap-equiv F-is-ff)
+        (unap-equiv F-is-hom-equiv)
         η'
-        (is-equiv.bwd F-is-ff r' , is-equiv.ε F-is-ff r')
+        (is-equiv.bwd F-is-hom-equiv r' , is-equiv.ε F-is-hom-equiv r')
 
   reflects-split-epis←is-hom-equiv
     : split-epi-witness (ap-hom F f) → split-epi-witness f
   reflects-split-epis←is-hom-equiv (s' , ε')
     = split-epi-witness←ap-hom-fibre 𝐴 𝐵
-        (unap-equiv F-is-ff)
+        (unap-equiv F-is-hom-equiv)
         ε'
-        (is-equiv.bwd F-is-ff s' , is-equiv.ε F-is-ff s')
+        (is-equiv.bwd F-is-hom-equiv s' , is-equiv.ε F-is-hom-equiv s')
 
   reflects-isos←is-hom-equiv
     : is-iso (ap-hom F f) → is-iso f
@@ -536,5 +530,28 @@ module _
     = is-iso←split-mono-witness×split-epi-witness
         ( reflects-split-monos←is-hom-equiv (r , η)
         , reflects-split-epis←is-hom-equiv (s , ε))
+
+module _
+  {𝓤 𝓥 : Level} {A : Type 𝓤} {B : Type 𝓥}
+  (𝐴 : is-segal A) (𝐵 : is-segal B)
+  {F : A → B} (F-is-ff : is-ff F)
+  {a b : A} {f : Hom A a b}
+  where
+
+  reflects-split-monos←is-ff
+    : split-mono-witness (ap-hom F f) → split-mono-witness f
+  reflects-split-monos←is-ff
+    = reflects-split-monos←is-hom-equiv 𝐴 𝐵 (is-hom-equiv←is-ff F-is-ff)
+
+  reflects-split-epis←is-ff
+    : split-epi-witness (ap-hom F f) → split-epi-witness f
+  reflects-split-epis←is-ff
+    = reflects-split-epis←is-hom-equiv 𝐴 𝐵 (is-hom-equiv←is-ff F-is-ff)
+
+  reflects-isos←is-ff
+    : is-iso (ap-hom F f) → is-iso f
+  reflects-isos←is-ff
+    = reflects-isos←is-hom-equiv 𝐴 𝐵 (is-hom-equiv←is-ff F-is-ff)
+
 }
 }

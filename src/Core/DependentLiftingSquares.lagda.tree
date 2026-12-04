@@ -1,0 +1,238 @@
+\title{Dependent lifting squares}
+\taxon{Module}
+\author{fredrikbakke}
+\date{2026-10-28}
+\import{stt-macros}
+
+\agda{
+{-# OPTIONS --lossy-unification #-}
+
+module Core.DependentLiftingSquares where
+
+open import Axioms.UF
+}
+
+\agda-imports{
+\agda{
+open import Core.Arrows
+open import Core.ArrowDependentMorphisms
+open import Foundations.Prelude
+open import Ergonomics.Representation
+open import Ergonomics.Extensionality
+}
+}
+
+\subtree[bak-C978]{
+\title{Dependent lifts of squares}
+\taxon{Definition}
+\author{fredrikbakke}
+\date{2026-10-28}
+
+
+\p{
+Given an arrow #{f \colon A \to B}, a family of arrows
+#{g \colon \Pi1{b : B}{X(b) \to Y(b)}} and a [morphism](stt-00EG) from #{f} to #{g},
+i.e., a dependent square:
+
+\tikzcd{}{
+A_b && X(b) \\
+\\
+(b : B) && Y(b)\nsp{.}
+\arrow["f"', from=1-1, to=3-1]
+\arrow["g", from=1-3, to=3-3]
+\arrow[from=1-1, to=1-3]
+\arrow[from=3-1, to=3-3]
+\arrow[from=1-1, to=3-3, phantom, "H"]
+}
+Here we view #{A} as fibred over #{B} by #{f}, and the map #{A_b \to X(b)} is fibred
+over #{B}. Then a \em{lift} is a section from the bottom left to the top right,
+#{\ell \colon \Pi1{b : B}{X(b)}}, such that both evident triangles commute \em{and}
+such that the pasting of the triangles agrees with the full square. In other words,
+it is a completion of the diagram
+
+\tikzcd{}{
+A_b && X(b) \\
+\\
+(b : B) && Y(b)
+\arrow["f"', from=1-1, to=3-1]
+\arrow["g", from=1-3, to=3-3]
+\arrow[from=1-1, to=1-3]
+\arrow[from=3-1, to=3-3]
+\arrow[from=3-1, to=1-3, dashed, "\ell" description]
+\arrow[from=1-1, to=3-3, phantom, "L" very near start, "K" very near end]
+}
+which coheres with the original homotopy of the square.
+}
+
+
+\agda{
+module _
+  {𝓤 𝓥 𝓦 𝓜}
+  {A : Type 𝓤} {B : Type 𝓥} {f : A → B}
+  {X : B → Type 𝓦} {Y : B → Type 𝓜}
+  {g : (b : B) → X b → Y b}
+  (G : Arrow-mapᶠ f g)
+  (let
+     top = G .Arrow-Π.top
+     bot = G .Arrow-Π.bot
+     H = G .Arrow-Π.comm)
+  where
+
+  record SqLiftᶠ : Type (𝓤 ⊔ 𝓥 ⊔ 𝓦 ⊔ 𝓜) where
+    constructor mk-square-lift
+    field
+      lift : Π B X
+      L : lift ∘ f ~ top
+      K : g ∘ lift ~ bot
+      pastes : (λ {a} → g (f a)) ◃h L ~ K ▹h f ∙h H
+
+  unquoteDecl SqLiftᶠ-repr≊ SqLiftᶠ-repr≃
+    = make-record-repr SqLiftᶠ-repr≊ SqLiftᶠ-repr≃ (quote SqLiftᶠ)
+}
+}
+
+\subtree[bak-A2B6]{
+\title{Unique dependent lifts of squares}
+\taxon{Definition}
+\author{fredrikbakke}
+\contributor{samueltoth}
+\date{2026-10-28}
+
+\p{A dependent square has a \em{unique lift} if its type of lifts is a singleton.}
+
+\agda{
+module _
+  {𝓤 𝓥 𝓦 𝓜}
+  {A : Type 𝓤} {B : Type 𝓥} {f : A → B}
+  {X : B → Type 𝓦} {Y : B → Type 𝓜}
+  {g : (b : B) → X b → Y b}
+  where
+
+  has-unique-sqliftᶠ : Arrow-mapᶠ f g → Type (𝓤 ⊔ 𝓥 ⊔ 𝓦 ⊔ 𝓜)
+  has-unique-sqliftᶠ G = is-singleton (SqLiftᶠ {g = g} G)
+}
+}
+
+\subtree[bak-77B8]{
+\title{The dependent lifting square induced by a section of the diagonal}
+\taxon{Definition}
+\author{fredrikbakke}
+\date{2026-10-28}
+
+\agda{
+module _
+  {𝓤 𝓥 𝓦 𝓜}
+  {A : Type 𝓤} {B : Type 𝓥} {f : A → B}
+  {X : B → Type 𝓦} {Y : B → Type 𝓜}
+  {g : (b : B) → X b → Y b}
+  where
+
+  diagonal-squareᶠ : Π B X → Arrow-mapᶠ f g
+  diagonal-squareᶠ d = mk-amap (d ∘ f) (postcomp-Π g d) ~refl
+
+  diagonal-sqliftᶠ : (d : Π B X) → SqLiftᶠ {g = g} (diagonal-squareᶠ d)
+  diagonal-sqliftᶠ d = mk-square-lift d ~refl ~refl ~refl
+
+  diagonal-squareᶠ-htpy
+    : {d e : Π B X} → d ~ e
+    → Arrow-Π-path (diagonal-squareᶠ d) (diagonal-squareᶠ e)
+  diagonal-squareᶠ-htpy H
+    = ( H ▹h f
+      , (λ {b} → g b) ◃h H
+      , (∙h-reflr ((λ {a} → g (f a)) ◃h (H ▹h f)) h⁻¹))
+}
+}
+
+\subtree[bak-7B00]{
+\title{Homotopies of dependent lifts of squares}
+\taxon{Definition}
+\author{fredrikbakke}
+\date{2026-10-28}
+
+\agda{
+module _
+  {𝓤 𝓥 𝓦 𝓜}
+  {A : Type 𝓤} {B : Type 𝓥} {f : A → B}
+  {X : B → Type 𝓦} {Y : B → Type 𝓜}
+  {g : (b : B) → X b → Y b}
+  {G : Arrow-mapᶠ f g}
+  where
+
+  SqLiftᶠ-htpy-boundary
+    : (s : SqLiftᶠ {g = g} G)
+    → Arrow-Π-path (diagonal-squareᶠ {g = g} (SqLiftᶠ.lift s)) G
+  SqLiftᶠ-htpy-boundary s = (SqLiftᶠ.L s , SqLiftᶠ.K s , SqLiftᶠ.pastes s)
+
+  coherence-SqLiftᶠ-htpy
+    : (s t : SqLiftᶠ {g = g} G)
+    → SqLiftᶠ.lift s ~ SqLiftᶠ.lift t
+    → Type (𝓤 ⊔ 𝓥 ⊔ 𝓦 ⊔ 𝓜)
+  coherence-SqLiftᶠ-htpy s t H
+    = Arrow-Π-path² {f = f} {g = g ∘ f}
+        (SqLiftᶠ-htpy-boundary s)
+        ( concat-Arrow-Π-path {f = f} {g = g ∘ f}
+            (diagonal-squareᶠ-htpy {f = f} {g = g} H) (SqLiftᶠ-htpy-boundary t))
+
+  SqLiftᶠ-htpy : (s t : SqLiftᶠ {g = g} G) → Type (𝓤 ⊔ 𝓥 ⊔ 𝓦 ⊔ 𝓜)
+  SqLiftᶠ-htpy s t
+    = Σ[ H ∶ SqLiftᶠ.lift s ~ SqLiftᶠ.lift t ] coherence-SqLiftᶠ-htpy s t H
+}
+}
+
+\subtree[bak-B273]{
+\title{Characterising equality of dependent lifts of a square}
+\taxon{Theorem}
+\author{fredrikbakke}
+\date{2026-10-28}
+
+\p{Homotopies of dependent lifts characterise their equality.}
+
+\agda{
+module _
+  {𝓤 𝓥 𝓦 𝓜}
+  {A : Type 𝓤} {B : Type 𝓥} {f : A → B}
+  {X : B → Type 𝓦} {Y : B → Type 𝓜}
+  {g : (b : B) → X b → Y b}
+  {G : Arrow-mapᶠ f g}
+  where
+
+  SqLiftᶠ-htpy-refl : {s : SqLiftᶠ {g = g} G} → SqLiftᶠ-htpy s s
+  SqLiftᶠ-htpy-refl {s}
+    = ( ~refl
+      , Arrow-Π-path²←id {f = f} {g = g ∘ f}
+          ( sym
+              (concat-Arrow-Π-path-left-unit {f = f} {g = g ∘ f}
+                (SqLiftᶠ-htpy-boundary s))))
+
+  SqLiftᶠ-htpy←id : {s t : SqLiftᶠ G} → s ＝ t → SqLiftᶠ-htpy s t
+  SqLiftᶠ-htpy←id refl = SqLiftᶠ-htpy-refl
+
+  opaque
+    SqLiftᶠ-htpy-is-torsorial
+      : (s : SqLiftᶠ {g = g} G) → is-torsorial (SqLiftᶠ-htpy s)
+    SqLiftᶠ-htpy-is-torsorial s
+      = is-single←equiv
+          (Σ-fst-≃ (SqLiftᶠ-repr≃ G e⁻¹))
+          (is-singleton-structure←parts
+            (SingS-is-single (SqLiftᶠ.lift s)) (SqLiftᶠ.lift s , ~refl)
+            (is-single←equiv⁻¹
+              (Σ-snd-≃ (λ p
+                → tr≃
+                    (Arrow-Π-path² {f = f} {g = g ∘ f} (SqLiftᶠ-htpy-boundary s))
+                    (concat-Arrow-Π-path-left-unit {f = f} {g = g ∘ f} p)))
+              ( Arrow-Π-path²-is-torsorial {f = f} {g = g ∘ f}
+                  (SqLiftᶠ-htpy-boundary s))))
+
+    SqLiftᶠ-htpy←id-is-equiv
+      : (s t : SqLiftᶠ G) → is-equiv (SqLiftᶠ-htpy←id {s} {t})
+    SqLiftᶠ-htpy←id-is-equiv s
+      = fundamental-Id (SqLiftᶠ-htpy s) (SqLiftᶠ-htpy-is-torsorial s)
+          (λ _ → SqLiftᶠ-htpy←id)
+
+    SqLiftᶠ-htpy≃ : (s t : SqLiftᶠ {g = g} G) → (s ＝ t) ≃ SqLiftᶠ-htpy s t
+    SqLiftᶠ-htpy≃ s t = mk≃ SqLiftᶠ-htpy←id (SqLiftᶠ-htpy←id-is-equiv s t)
+
+    SqLiftᶠ-htpy→ : {s t : SqLiftᶠ {g = g} G} → SqLiftᶠ-htpy s t → s ＝ t
+    SqLiftᶠ-htpy→ = _≃_.bwd (SqLiftᶠ-htpy≃ _ _)
+}
+}

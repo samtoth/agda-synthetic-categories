@@ -62,9 +62,12 @@ has a unique [lift](stt-0044).}
 }
 
 \agda{
-module _ {𝓤 𝓥 𝓦 𝓛} {A : Type 𝓤}
-       {B : Type 𝓥} {C : Type 𝓦}
-       {D : Type 𝓛} where
+module _
+  {𝓤 𝓥 𝓦 𝓛} {A : Type 𝓤}
+  {B : Type 𝓥} {C : Type 𝓦}
+  {D : Type 𝓛}
+  where
+
   admit-unique-lifts : ∀ (f : A → B) (g : C → D) → Type (𝓤 ⊔ 𝓥 ⊔ 𝓦 ⊔ 𝓛)
   admit-unique-lifts f g = admit-unique-dependent-lifts f (λ _ → g)
 
@@ -376,36 +379,37 @@ iff (5).
 \title{Details}
 \agda{
 module _
-  {𝓤 𝓥 𝓦 𝓛}
-  {A : Type 𝓤} {B : Type 𝓥} {f : A → B}
-  {C : Type 𝓦} {D : Type 𝓛} {g : C → D}
+  {𝓤 𝓥 𝓦 𝓛} {A : Type 𝓤} {B : Type 𝓥}
+  {C : Type 𝓦} {D : Type 𝓛}
+  {f : A → B} {g : C → D}
   where
 
   unique-lifts←are-orthogonal-fam
-    : are-orthogonal-fam f (fibre g)
-    → admit-unique-lifts f g
+    : are-orthogonal-fam f (fibre g) → admit-unique-lifts f g
   unique-lifts←are-orthogonal-fam
     = unique-lifts←are-orthogonal
     ∘ are-orthogonal←are-orthogonal-fibre
 
   unique-lifts←is-cartesian
-    : is-cartesian (power-hom f g)
-    → admit-unique-lifts f g
+    : is-cartesian (power-hom f g) → admit-unique-lifts f g
   unique-lifts←is-cartesian
     = unique-lifts←are-orthogonal-fam
     ∘ are-orthogonal-fibre←is-cartesian
 
-  is-cartesian←are-orthogonal
-    : are-orthogonal f g
-    → is-cartesian (power-hom f g)
-  is-cartesian←are-orthogonal
-    = power-homᵈ-is-cartesian←are-dependently-orthogonal f (λ _ → g)
+  power-hom-is-cartesian←are-orthogonal
+    : are-orthogonal f g → is-cartesian (power-hom f g)
+  power-hom-is-cartesian←are-orthogonal
+    = power-homᵈ-is-cartesian←are-dependently-orthogonal _ _
 
-  are-orthogonal←is-cartesian
-    : is-cartesian (power-hom f g)
-    → are-orthogonal f g
-  are-orthogonal←is-cartesian
-    = are-dependently-orthogonal←power-homᵈ-is-cartesian f (λ _ → g)
+  are-orthogonal←power-hom-is-cartesian
+    : is-cartesian (power-hom f g) → are-orthogonal f g
+  are-orthogonal←power-hom-is-cartesian
+    = are-dependently-orthogonal←power-homᵈ-is-cartesian _ _
+
+  are-orthogonal↔power-hom-is-cartesian
+    : are-orthogonal f g ↔ is-cartesian (power-hom f g)
+  are-orthogonal↔power-hom-is-cartesian
+    = are-dependently-orthogonal↔power-homᵈ-is-cartesian _ _
 }
 }
 }
@@ -685,7 +689,7 @@ problems as a pullback when the left map is an inclusion of a point.}
 \agda{
 module _
   {𝓘 𝓤 𝓥}
-  {A : Type 𝓤} {B : Type 𝓥} {f : A → B}
+  {A : Type 𝓤} {B : Type 𝓥} (f : A → B)
   {I : Type 𝓘} (p : I)
   where
 
@@ -705,19 +709,44 @@ module _
     m-is-equiv .snd .snd = id-is-equiv
 
   orthogonal-point-gap-map : (I → A) → Pullback f (ev p)
-  orthogonal-point-gap-map = Pullback₁ m
-                           ∘ pullback←arrow
-                           ∘ pullback-power (point p) f
+  orthogonal-point-gap-map
+    = Pullback₁ m
+    ∘ pullback←arrow
+    ∘ pullback-power (point p) f
 
-  orthogonal-point-pullback-condition
-    : point p ⊥ f → is-equiv orthogonal-point-gap-map
-  orthogonal-point-pullback-condition orth
-    = is-equiv-∘
-        (Pullback₁-is-equiv m m-is-equiv)
-        (is-equiv-∘
-          (Arrow-map≃pullback ._≃_.fwd-is-equiv)
-          (pullback-power←power-hom-cartesian
-            (point p) f (is-cartesian←are-orthogonal orth)))
+  orthogonal-point-gap-map≃pullback-power
+    : Arrow-equiv ⟨ point p , f ⟩ orthogonal-point-gap-map
+  orthogonal-point-gap-map≃pullback-power
+    = mk-arr-equiv
+        id≃
+        (Arrow-map≃pullback ∙e Pullback≃ (m , m-is-equiv))
+        ~refl
+
+  opaque
+    orthogonal-point-pullback-condition
+      : point p ⊥ f → is-equiv orthogonal-point-gap-map
+    orthogonal-point-pullback-condition orth
+      = is-equiv-∘
+          (Pullback₁-is-equiv m m-is-equiv)
+          (is-equiv-∘
+            (Arrow-map≃pullback ._≃_.fwd-is-equiv)
+            (pullback-power←power-hom-cartesian
+              (point p) f (power-hom-is-cartesian←are-orthogonal orth)))
+
+    orthogonal-point-pullback-condition⁻¹
+      : is-equiv orthogonal-point-gap-map → point p ⊥ f
+    orthogonal-point-pullback-condition⁻¹ eqv
+      = are-orthogonal←power-hom-is-cartesian
+          (power-hom-cartesian←pullback-power
+            (point p) f
+            (src-is-equiv←Arrow-equiv
+              orthogonal-point-gap-map≃pullback-power
+              eqv))
+
+    orthogonal-point-pullback-condition↔
+      : (point p ⊥ f) ↔ is-equiv orthogonal-point-gap-map
+    orthogonal-point-pullback-condition↔
+      = src↔tgt-is-equiv←Arrow-equiv orthogonal-point-gap-map≃pullback-power
 }
 
 \p{If a family is orthogonal to a point inclusion, then evaluation at

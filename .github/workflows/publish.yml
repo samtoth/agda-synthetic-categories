@@ -14,13 +14,13 @@ on:
   workflow_run:
     workflows:
       - Benchmark
+    branches:
+      - main
     types:
       - completed
 
 concurrency:
-  group:
-    ${{ github.workflow }}-${{ github.event_name == 'workflow_run' &&
-    github.event.workflow_run.head_branch || github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 name: Publish
@@ -28,24 +28,72 @@ name: Publish
 jobs:
   publish:
     if: >-
-      (github.event_name == 'workflow_dispatch' && github.ref_name == 'main') ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion ==
-      'success' && github.event.workflow_run.head_branch == 'main') ||
-      github.event_name == 'push'
+      github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success')
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
+        id: checkout
         uses: actions/checkout@v6
         with:
           submodules: 'recursive'
-          ref:
-            ${{ github.event_name == 'workflow_run' &&
-            github.event.workflow_run.head_sha || github.sha }}
+          ref: main
 
+      - name: Get Git tree hash
+        id: tree
+        run: echo "hash=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+        # Look for the built artefact associated with the PR.
+        # If found we do not need to rebuild it and can go directly to publishing.
+      - name: Find merged PR
+        id: pr
+        uses: 8BitJonny/gh-get-current-pr@4056877062a1f3b624d5d4c2bedefa9cf51435c9 # 4.0.0
+        continue-on-error: true
+        with:
+          sha: ${{ steps.checkout.outputs.commit }}
+
+      - name: Download the PR website build
+        id: download
+        if: >-
+          steps.pr.outputs.pr_merged_at &&
+          fromJSON(steps.pr.outputs.pr).merge_commit_sha ==
+          steps.checkout.outputs.commit && fromJSON(steps.pr.outputs.pr).base.ref ==
+          'main'
+        uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
+        continue-on-error: true
+        with:
+          workflow: build.yml
+          event: pull_request
+          pr: ${{ steps.pr.outputs.number }}
+          allow_forks: true
+          name: site-${{ steps.tree.outputs.hash }}
+          path: ${{ runner.temp }}/pr-site
+
+      - name: Restore the merged PR website build
+        id: restore
+        if: steps.download.outcome == 'success'
+        continue-on-error: true
+        env:
+          PR_REPOSITORY: ${{ fromJSON(steps.pr.outputs.pr).head.repo.id }}
+          BUILD_REPOSITORY: ${{ fromJSON(
+            steps.download.outputs.artifacts)[0].workflow_run.head_repository_id }} # codespell:ignore artifacts
+        run: |
+          test -n "$PR_REPOSITORY"
+          test "$BUILD_REPOSITORY" = "$PR_REPOSITORY"
+          test -f "$RUNNER_TEMP/pr-site/benchmarks/index.html"
+          mv "$RUNNER_TEMP/pr-site" "$RUNNER_TEMP/site"
+
+        # If restoration was unsuccessful, fall back to building website
       - name: Install Nix
+        if: steps.restore.outcome != 'success'
         uses: cachix/install-nix-action@v31
 
       - name: Setup Cachix
+        if: steps.restore.outcome != 'success'
         uses: cachix/cachix-action@v17
         with:
           name: agda-synthetic-categories
@@ -55,20 +103,27 @@ jobs:
         uses: mxschmitt/action-tmate@v3
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.debug_enabled }}
 
+      - name: Build
+        if: steps.restore.outcome != 'success'
+        run: |
+          nix-build
+          rsync -rL --chmod=u+w result/ "$RUNNER_TEMP/site/"
+
       - name: Prepare benchmark page data
         run: |
-          git fetch origin benchmark-data || true
-          if git show-ref --verify --quiet refs/remotes/origin/benchmark-data; then
-            git show origin/benchmark-data:data.json > assets/benchmarks/data.json
+          history=$(git ls-remote --heads origin refs/heads/benchmark-data)
+          if [ -n "$history" ]; then
+            git fetch --depth=1 origin refs/heads/benchmark-data
+            data="$RUNNER_TEMP/site/benchmarks/data"
+            git show FETCH_HEAD:data.json > "$data.json"
+            printf 'window.BENCHMARK_DATA = ' > "$data.js"
+            cat "$data.json" >> "$data.js"
           fi
-
-      - name: Build
-        run: nix-build
 
       - name: Upload site
         uses: actions/upload-pages-artifact@v5
         with:
-          path: result/
+          path: ${{ runner.temp }}/site
           retention-days: 1
 
   deploy:

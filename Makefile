@@ -9,12 +9,15 @@ UPSTREAM ?= upstream
 PORT ?= 1313
 DUP_DIR ?= ./trees/
 AGDA_FLAGS ?=
+HOOK_ARGS ?= run --all-files
 EVERYTHING_INPUTS := $(shell find src -type f \( -name '*.agda' -o -name '*.lagda.tree' \) ! -name 'Everything.agda' | sort)
 
-.PHONY: help generate-everything prepare-agda-datadir sync-forest-src typecheck benchmark-typecheck build-forest watch-agda check-port watch-forest server serve python-server check-duplicate-tree-ids list-trees assign-tree-ids-dry confirm-assign-tree-ids assign-tree-ids-no-commit assign-tree-ids clean-agda clean-forester clean
+.PHONY: help pre-commit generate-everything prepare-agda-datadir sync-forest-src typecheck benchmark-typecheck build-forest watch-agda check-port watch-forest server serve python-server check-duplicate-tree-ids list-trees assign-tree-ids-dry confirm-assign-tree-ids assign-tree-ids-no-commit assign-tree-ids clean-agda clean-forester clean
 
 help:
 	@echo "Available targets:"
+	@echo "  make pre-commit [HOOK_ARGS='run --all-files']"
+	@echo "    # Run quality checks using prek or pre-commit"
 	@echo "  make build-forest"
 	@echo "    # Generate Everything.agda + Agda/Forester trees/html"
 	@echo "  make sync-forest-src"
@@ -47,6 +50,16 @@ help:
 	@echo "    # Remove generated forester artefacts"
 	@echo "  make clean"
 	@echo "    # Remove all generated build artefacts"
+
+pre-commit:
+	@if command -v prek >/dev/null; then \
+		prek $(HOOK_ARGS); \
+	elif command -v pre-commit >/dev/null; then \
+		pre-commit $(HOOK_ARGS); \
+	else \
+		echo "Install prek or pre-commit to run the quality check hooks." >&2; \
+		exit 1; \
+	fi
 
 $(EVERYTHING_FILE): scripts/generateEverything.sh $(EVERYTHING_INPUTS)
 	@bash ./scripts/generateEverything.sh

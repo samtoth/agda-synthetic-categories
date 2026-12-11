@@ -131,16 +131,14 @@ def write_csv_from_dict(csv_path, data_dict, fieldnames, commit_hash):
             return (
                 True,
                 item["name"][0].islower(),
-                0 if commit_hash not in item.keys() else -float(item[commit_hash]),
+                -float(item.get(commit_hash) or 0),
             )
 
+    sorted_data = sorted(data_dict.values(), key=custom_sort)
     with open(csv_path, mode="w", newline="") as csvfile:
         writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
         writer.writeheader()
-        # Sort the data based on the custom sort function before writing
-        sorted_data = sorted(data_dict.values(), key=custom_sort)
-        for row in sorted_data:
-            writer.writerow(row)
+        writer.writerows(sorted_data)
 
 
 def save_as_csv(benchmarks, memory_stats, csv_path, commit_hash):
@@ -170,6 +168,11 @@ if __name__ == "__main__":
     # Use the provided command-line arguments
     benchmarks = parse_benchmark_results(args.input_times_path)
     memory_stats = parse_memory_profiling_data(args.input_memory_path)
+
+    if "Total" not in benchmarks or "total_memory_in_use" not in memory_stats:
+        parser.error(
+            "Missing total typechecking time or total memory in benchmark output"
+        )
 
     save_github_action_benchmark_json(
         args.output_json_path,

@@ -28,12 +28,15 @@ or newer. You can find the latest release binaries
 [here](https://github.com/agda/agda/releases/). See also the Agda documentation:
 [installing from source](https://agda.readthedocs.io/en/latest/getting-started/installation.html#option-2-install-the-development-version-of-agda-from-source-for-advanced-users).
 
-We use [pre-commit](https://pre-commit.com/) to run a series of quality checks on
-contributions. It can be installed as a stand alone program or via
+We use [pre-commit](https://pre-commit.com/) (or the faster alternative
+[prek](https://prek.j178.dev/)) to run a series of quality checks on contributions.
+Pre-commit can be installed as a stand alone program or via
 [Python](https://www.python.org/) using `python -m pip install pre-commit`. After it
 is installed you can run the checks manually with `pre-commit run --all-files`, or
 alternatively enable the automatic git hooks with `pre-commit install` (to disable
-them later run `pre-commit uninstall`).
+them later run `pre-commit uninstall`). Prek can be installed as a stand alone
+program and is a drop in alternative to pre-commit, so it can be used with the same
+commands as above, replacing `pre-commit` with `prek`.
 
 In order to build the forest, you will need:
 

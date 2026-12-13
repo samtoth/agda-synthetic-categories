@@ -8,8 +8,9 @@ on:
 
 # Don't cancel previous runs
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: benchmark-data
   cancel-in-progress: false
+  queue: max
 
 jobs:
   typecheck-benchmark:
@@ -41,20 +42,16 @@ jobs:
           nix-shell --run 'agda --version && make benchmark-typecheck' \
             2> temp/memory-results.txt | tee temp/benchmark-results.txt
 
-      - name: Download previous typechecking profile
+      - name: Check out benchmark history
         run: |
-          mkdir -p benchmark-cache
-          git fetch origin benchmark-data || true
-          if git show-ref --verify --quiet refs/remotes/origin/benchmark-data; then
-            git show origin/benchmark-data:data.json > benchmark-cache/data.json
+          history=$(git ls-remote --heads origin refs/heads/benchmark-data)
+          if [ -n "$history" ]; then
+            git fetch --depth=1 origin refs/heads/benchmark-data
+            git worktree add -b benchmark-data benchmark-cache FETCH_HEAD
+            # The benchmark action treats invalid JSON as empty history.
+            python3 -m json.tool benchmark-cache/data.json > /dev/null
           else
-            cat > benchmark-cache/data.json <<EOF
-          {
-            "lastUpdate": null,
-            "repoUrl": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}",
-            "entries": {}
-          }
-          EOF
+            git worktree add --orphan -b benchmark-data benchmark-cache
           fi
 
       - name: Process new profiling data
@@ -68,6 +65,8 @@ jobs:
         uses: rhysd/github-action-benchmark@v1
         with:
           tool: 'customSmallerIsBetter'
+          github-token: ${{ github.token }}
+          ref: ${{ github.sha }}
           output-file-path: './temp/benchmark-results.json'
           external-data-json-path: './benchmark-cache/data.json'
 
@@ -78,23 +77,9 @@ jobs:
           path: './benchmark-cache/data.csv'
 
       - name: Update benchmark-data branch
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          repo_url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git clone --depth 1 --branch benchmark-data "${repo_url}" benchmark-data-branch || true
-          if [ ! -d benchmark-data-branch/.git ]; then
-            git init benchmark-data-branch
-            cd benchmark-data-branch
-            git checkout --orphan benchmark-data
-            git remote add origin "${repo_url}"
-          else
-            cd benchmark-data-branch
-          fi
-          cp ../benchmark-cache/data.json ./data.json
-          cp ../benchmark-cache/data.csv ./data.csv
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data.json data.csv
-          git commit -m "Update benchmark history for ${GITHUB_SHA}" || exit 0
+          git -C benchmark-cache add data.json data.csv
+          git -C benchmark-cache commit -m "Update benchmark history for ${GITHUB_SHA}"
           git push origin benchmark-data

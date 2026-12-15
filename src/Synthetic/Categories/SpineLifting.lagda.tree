@@ -6,8 +6,6 @@
 \import{stt-macros}
 
 \agda{
-{-# OPTIONS --lossy-unification #-}
-
 open import Foundations.Universes
 open import Algebra.Lattice
 
@@ -16,8 +14,9 @@ module Synthetic.Categories.SpineLifting
   where
 
 open Lattice I renaming (0l to i0; 1l to i1)
-open import Algebra.Lattice.Instances.Polynomial hiding (Δ²)
-private Δ² = Algebra.Lattice.Instances.Polynomial.Δ² I
+import Algebra.Lattice.Instances.Polynomial as Poly
+open Poly hiding (Δ²)
+private Δ² = Poly.Δ² I
 
 open import Axioms.UF
 }
@@ -28,93 +27,60 @@ open import Foundations.Prelude
 
 open import Algebra.Lattice.Instances.Free.Inductive Δ¹ I
 
-
 open import Core.CanonicalPushouts
-open import Core.Orthogonal
 open import Core.OrthogonalClosure
 open import Core.ArrowEquiv
 open import Core.ArrowRetracts
 open import Core.BipointedWedgeSums
+open import Core.WedgeSums
 open import Core.WedgeSumsFunctoriality
 open import Core.BipointedWedgeSumsFunctoriality
 
-open Core.Orthogonal.notation
-open import Ergonomics.Auto
-
 open import Synthetic.Cubes Δ¹ i0 i1
+open import Synthetic.Simplices Δ¹ I public
 open import Synthetic.Horns Δ¹ I
 open import Synthetic.Spines Δ¹ I
 open import Synthetic.Categories.Precategories Δ¹ I
 }
 }
 
-\subtree[stt-00RM]{
-\title{The canonical inclusion of the #{n}-simplex into the #{n}-cube}
-\taxon{Definition}
-
-\agda{
-□←Δ : ∀ {n} → Δ^ n → □^ n
-□←Δ · = _
-□←Δ (· :≥: j) = j
-□←Δ (x :≥: i :≥: j) = □←Δ (x :≥: i) , j
-}
-}
-
 \subtree[stt-00E5]{
 \taxon{Lemma}
 \author{samueltoth}
+\contributor{fredrikbakke}
 
 \p{#{\Delta^{n + 2}} is a retract of #{\square^n \times \Delta^2}}
 
 \p{
-We extend the canonical inclusion #{\Delta^n \to \square^n}, to the map that
-just forgets the first #{n} inequalities and preserves the latter two. The
+We extend the [canonical inclusion](stt-00RM) #{\Delta^n \to \square^n}, to the map
+that just forgets the first #{n} inequalities and preserves the latter two. The
 retraction is defined as follows:
 ##{(\bar{i}, j \geq k) : \square^n \times \Delta^2 \mapsto
 ((\bigvee_{n} i_n \vee j) ≥ ... \ge (i_n \vee j) \ge j \ge k)}
-It is a retraction since if #{i_n} were ordered in the first place, then taking
-these successive joins would have no effect.
+It is a retraction since if #{i_n} were ordered in the first place, then taking these
+successive joins would have no effect.
 }
 
 \agda{
-Δ←□-with-last
-  : ∀ {n} → □^ n → (i : Δ¹) → Σ[ x ∶ Δ^ n ] (i ≤ last-Δ x)
-Δ←□-with-last {0} x i = · , auto!
-Δ←□-with-last {1} x i = · :≥: x ∨ i , ∨-≤-intror auto!
-Δ←□-with-last {suc (suc n)} (x , j) i =
-  let y = Δ←□-with-last x (j ∨ i)
-  in (fst y :≥: j ∨ i) ⦃ snd y ⦄ , ∨-≤-intror auto!
-
-Δ←□ : ∀ {n} → □^ n → Δ¹ → Δ^ n
-Δ←□ x i = Δ←□-with-last x i .fst
-
-Δ←□-≤ : ∀ {n} (x : □^ n) i → i ≤ last-Δ (Δ←□ x i)
-Δ←□-≤ x i = Δ←□-with-last x i .snd
-
-Δ←□-1 : ∀ {n} (x : □^ n) {i} → (i ＝ i1) → Δ-path (Δ←□ x i) Δ-1
-Δ←□-1 {0} x _ = ·
-Δ←□-1 {1} x refl = · :≥: (≤-max auto!)
-Δ←□-1 {suc (suc n)} (x , i) refl
-  = Δ←□-1 {suc n} x (≤-max auto!) :≥: (≤-max auto!)
-
-include-Δ-n+2 : ∀ {n} → Δ^ (n +ℕ 2) → □^ n × Δ²
-include-Δ-n+2 (x :≥: i :≥: j) = □←Δ x , (i , j)
+include-Δ-n+2
+  : ∀ {n} → Δ^ (n +ℕ 2) → □^ n × Δ²
+include-Δ-n+2 (p :≥: j)
+  = (include-Δ-n+1 p .fst , (last-Δ p , j))
 
 ret-Δ-n+2 : ∀ {n} → □^ n × Δ² → Δ^ (n +ℕ 2)
-ret-Δ-n+2 (x , (i , j)) = ((Δ←□ x i :≥: i) ⦃ Δ←□-≤ x i ⦄ :≥: j)
+ret-Δ-n+2 (x , (i , j)) = Δ←□×Δ¹ (x , i) :≥: j
 
-□←Δ-ret : ∀ {n} (p : Δ^ n) i ⦃ k : i ≤ last-Δ p ⦄ → Δ-path (Δ←□ (□←Δ p) i) p
-□←Δ-ret · i = ·
-□←Δ-ret (· :≥: j) i = · :≥: (∨-comm ∙ ≤-max auto!)
-□←Δ-ret (p :≥: i :≥: j) k
-  = □←Δ-ret (p :≥: i) (j ∨ k) ⦃ ∨-UP (auto! , (≤-trans {b = j}auto! auto!)) ⦄
-  :≥: (∨-comm ∙ ≤-max auto!)
+include-Δ-n+2-retraction-witness
+  : ∀ {n} → ret-Δ-n+2 {n} ∘ include-Δ-n+2 ~ id
+include-Δ-n+2-retraction-witness (p :≥: j)
+  = Δ-ext (Δ←□×Δ¹-retraction-witness p refl :≥: refl)
 
-is-ret-Δ-□ : ∀ {n} → ret-Δ-n+2 {n} ∘ include-Δ-n+2 ~ id
-is-ret-Δ-□ (p :≥: i :≥: j) = Δ-ext (□←Δ-ret p i :≥: refl :≥: refl)
-
-Δ-□-retract : ∀ {n} → retract (Δ^ (n +ℕ 2)) (□^ n × Δ²)
-Δ-□-retract = (include-Δ-n+2 , ret-Δ-n+2 , is-ret-Δ-□)
+Δ-retract-□×Δ²
+  : ∀ {n} → retract (Δ^ (n +ℕ 2)) (□^ n × Δ²)
+Δ-retract-□×Δ²
+  = ( include-Δ-n+2
+    , ret-Δ-n+2
+    , include-Δ-n+2-retraction-witness)
 }
 }
 
@@ -125,7 +91,8 @@ is-ret-Δ-□ (p :≥: i :≥: j) = Δ-ext (□←Δ-ret p i :≥: refl :≥: re
 \contributor{fredrikbakke}
 
 \p{
-For all #{n}, the inclusion #{\Delta^n \vee \Delta^1 \hookrightarrow \Delta^{n+1}}
+For all #{n \ge 1}, the inclusion
+#{\Delta^n \vee \Delta^1 \hookrightarrow \Delta^{n+1}}
 is inner anodyne.
 }
 
@@ -148,79 +115,90 @@ retraction is a pair of squares as follows:
 	\arrow[two heads, from=3-3, to=3-5]
 }
 
-\p{\ref{stt-00E5} gives the bottom maps. It is clear that this retraction should
-restrict to the appropriate subtypes.}
+\p{
+\ref{stt-00E5} gives the bottom maps. It is clear that this retraction should
+restrict to the appropriate subtypes.
+}
 }
 
 \agda{
-spine-incl-factor-1 : ∀ n → Type∗∗.Carrier (Wedge∗∗ (Δ∗∗ n) Δ¹∗∗) → Δ^ (suc n)
+spine-incl-factor-1
+  : (n : ℕ)
+  → Type∗∗.Carrier (Wedge∗∗ (Δ∗∗ n) Δ¹∗∗)
+  → Δ^ (suc n)
 spine-incl-factor-1 n
-  = cogap (mk-cocone (λ x → x :≥: i0) (λ i → (Δ-1 :≥: i) ⦃ Δ-1-≤ {n = n} ⦄)
-           λ a → Δ-ext (Δ-refl :≥: refl))
+  = cogap
+      (wedge-cocone
+        (λ x → x :≥: i0)
+        (λ i → (Δ-1 :≥: i) ⦃ Δ-1-≤ {n = n} ⦄)
+        (Δ-ext (Δ-refl :≥: refl)))
 
-spine-incl-factor-2 : ∀ n → Spine (suc n) → Type∗∗.Carrier (Wedge∗∗ (Δ∗∗ n) Δ¹∗∗)
+spine-incl-factor-2
+  : (n : ℕ) → Spine (suc n)
+  → Type∗∗.Carrier (Wedge∗∗ (Δ∗∗ n) Δ¹∗∗)
 spine-incl-factor-2 0 = ι₂
 spine-incl-factor-2 (suc n)
-  = map∗∗.hom (Wedge-map∗∗ (Spine-incl∗∗ (suc n)) (id∗∗ Δ¹∗∗))
+  = map∗∗.hom
+      (Wedge-map∗∗ (Spine-incl∗∗ (suc n)) (id∗∗ Δ¹∗∗))
 
 spine-incl~factors
   : (n : ℕ)
   → spine-incl-factor-1 n ∘ spine-incl-factor-2 n
   ~ Spine-incl {suc n}
-spine-incl~factors 0
-  = ~refl
+spine-incl~factors 0 = ~refl
 spine-incl~factors (suc n)
-  = ~←pushout-maps-into-set Δ-is-set
-      {h = spine-incl-factor-1 (suc n) ∘ spine-incl-factor-2 (suc n)}
-      {k = Spine-incl}
-      ~refl ~refl
+  = ~←pushout-maps-into-set Δ-is-set ~refl ~refl
+
+spine-arr-retract
+  : {n : ℕ}
+  → Arrow-retract
+      (spine-incl-factor-1 (suc n))
+      ((□^ n) 1×₁ Λ[2,1]-incl)
+spine-arr-retract
+  = mk-arr-retract
+      (Wedge-retract-of-product
+        (Δ-1) (i1) (i0) (□←Δ Δ-1)
+        (Δ-retract-□×Δ¹)
+        (refl)
+        (Δ-ext ∘ Δ←□×Δ¹-1))
+      (Δ-retract-□×Δ²)
+      (~←pushout-maps-into-set
+        (×-is-set (□-is-set carrier-is-set) Δ²-is-set)
+        (~refl)
+        (~refl))
+      (uncurry (λ x
+        → ~←pushout-maps-into-set Δ-is-set ~refl (λ _
+          → Δ-ext (Δ←□×Δ¹-1 x :≥: refl))))
+      (λ _ → Δ-is-set _ _ _ _)
 
 opaque
   fat-spine-lifts
-    : ∀ {n} → is-inner-anodyne (spine-incl-factor-1 (suc n))
+    : {n : ℕ}
+    → is-inner-anodyne (spine-incl-factor-1 (suc n))
   fat-spine-lifts {n} f finn
-    = left-orthogonal←Arrow-retract (amap2-Arrow-retract n)
-        f (incl-mid-inner-anodyne f finn) where
-    incl-mid : ∀ n → □^ n × Λ[2,1] → □^ n × Δ²
-    incl-mid n = (□^ n) 1×₁ Λ[2,1]-incl
-
-    incl-mid-inner-anodyne : ∀ {n} → is-inner-anodyne (incl-mid n)
-    incl-mid-inner-anodyne k = left-orthogonal-× id Λ[2,1]-incl k (id⊥ k)
-
-    amap2-Arrow-retract
-      : ∀ n → Arrow-retract (spine-incl-factor-1 (suc n)) (incl-mid n)
-    amap2-Arrow-retract n
-      = mk-arr-retract
-          (Wedge-retract-of-product (Δ-1 {n = suc n}) i1 i0 (□←Δ Δ-1)
-            ( (λ where (x :≥: i) → □←Δ x , i)
-            , (λ where (x , i) → (Δ←□ x i :≥: i) ⦃ Δ←□-≤ x i ⦄)
-            , (λ where (x :≥: i) → Δ-ext (□←Δ-ret x i :≥: refl)))
-            refl (λ x → Δ-ext (Δ←□-1 x refl :≥: refl)))
-          (Δ-□-retract)
-          (pushout-ind _ (mk-coconeᵈ (λ where (x :≥: j) → refl) ~refl
-            (λ _ → ×-is-set (□-is-set carrier-is-set) Δ²-is-set _ _ _ _)))
-          (uncurry λ x → pushout-ind _
-            (mk-coconeᵈ ~refl (λ i → Δ-ext (Δ←□-1 x refl :≥: refl :≥: refl)) (λ _ → prop!)))
-          (λ _ → prop!)
+    = left-orthogonal←Arrow-retract
+        (spine-arr-retract)
+        (f)
+        (left-orthogonal-× id Λ[2,1]-incl f (id⊥ f) finn)
 }
 }
 
 \subtree[stt-00E6]{
-\taxon{Theorem}
 \title{Spine lifting}
-\date{2026-02-04}
+\taxon{Theorem}
 \author{samueltoth}
 \contributor{fredrikbakke}
+\date{2026-02-04}
 
 \p{For all #{n}, the inclusion #{\II_n \hookrightarrow \Delta^n} is inner anodyne.}
 
 \proof{
 The inclusions #{\II_0 \hookrightarrow \Delta^0} and
 #{\II_1 \hookrightarrow \Delta^1} are equivalences and
-#{\II_2 \hookrightarrow \Delta^2} is inner anodyne by definition.
-We proceed by induction on #{n \ge 2}. We need to show that the map
-#{\II_{n + 1} \to \Delta^{n + 1}} is inner anodyne. Firstly,
-we note that we can factorise this map as follows:
+#{\II_2 \hookrightarrow \Delta^2} is inner anodyne by definition. We proceed by
+induction on #{n \ge 2}. We need to show that the map
+#{\II_{n + 1} \to \Delta^{n + 1}} is inner anodyne. Firstly, we note that we can
+factorise this map as follows:
 
 ##{\II_{n} \vee \Delta^1 \to \Delta^n \vee \Delta^1 \to \Delta^{n+1}}
 
@@ -231,28 +209,27 @@ inner  anodyne by the [previous lemma](stt-00RW) we are done.
 
 \agda{
 opaque
-  Spine-lifting : ∀ n → is-inner-anodyne (Spine-incl {suc (suc n)})
-  Spine-lifting 0
+  Spine-incl-n+2-is-inner-anodyne
+    : (n : ℕ)
+    → is-inner-anodyne (Spine-incl {n +ℕ 2})
+  Spine-incl-n+2-is-inner-anodyne 0
     = left-orthogonal←Arrow-equiv
-       Λ[2,1]-incl Spine-incl
-       (mk-arr-equiv id≃ Δ²≃Δ^2 (pushout-ind _ (mk-coconeᵈ ~refl ~refl (λ _ → prop!))))
-  Spine-lifting (suc n)
+        (Λ[2,1]-incl)
+        (Spine-incl)
+        (mk-arr-equiv id≃ Δ²≃Δ^2
+          (~←pushout-maps-into-set Δ-is-set ~refl ~refl))
+  Spine-incl-n+2-is-inner-anodyne (suc n)
     = is-anodyne-homotopy
-        {f = spine-incl-factor-1 (n +ℕ 2) ∘ spine-incl-factor-2 (n +ℕ 2)}
-        {g = Spine-incl}
-        Λ[2,1]-incl
+        (Λ[2,1]-incl)
         (spine-incl~factors (n +ℕ 2))
         (is-anodyne-∘
-          {f = spine-incl-factor-1 (n +ℕ 2)}
-          {g = spine-incl-factor-2 (n +ℕ 2)}
-          Λ[2,1]-incl
-          fat-spine-lifts
-          (Wedge-map-is-anodyne
-            Λ[2,1]-incl
+          (Λ[2,1]-incl)
+          (fat-spine-lifts)
+          (Wedge-map-left-is-anodyne
+            (Λ[2,1]-incl)
             (target-map∗ (Spine-incl∗∗ (n +ℕ 2)))
-            (source-map∗ (id∗∗ Δ¹∗∗))
-            (Spine-lifting n)
-            (λ k _ → id⊥ k)))
+            (source∗ Δ¹∗∗)
+            (Spine-incl-n+2-is-inner-anodyne n)))
 }
 
 \p{
@@ -261,11 +238,13 @@ Finally, we account for the 0- and 1-spine to obtain lifting against all spines.
 
 \agda{
 opaque
-  Spine-incl-is-inner-anodyne : (n : ℕ) → is-inner-anodyne (Spine-incl {n})
   Spine-incl-is-inner-anodyne
-    = λ where
-        0 k _ → equiv⊥ 0-Spine-incl-is-equiv k
-        1 k _ → equiv⊥ 1-Spine-incl-is-equiv k
-        (suc (suc n)) → Spine-lifting n
+    : (n : ℕ) → is-inner-anodyne (Spine-incl {n})
+  Spine-incl-is-inner-anodyne 0 k _
+    = equiv⊥ Spine-incl-0-is-equiv k
+  Spine-incl-is-inner-anodyne 1 k _
+    = equiv⊥ Spine-incl-1-is-equiv k
+  Spine-incl-is-inner-anodyne (suc (suc n))
+    = Spine-incl-n+2-is-inner-anodyne n
 }
 }

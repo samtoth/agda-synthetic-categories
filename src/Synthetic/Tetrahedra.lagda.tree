@@ -20,7 +20,9 @@ open import Axioms.UF
 \agda{
 open import Foundations.Prelude
 open import Foundations.InjectiveMaps
+open import Algebra.Lattice.Instances.Free.Inductive Δ¹ I
 open import Synthetic.Cubes Δ¹ i0 i1
+open import Synthetic.Simplices Δ¹ I
 }
 }
 
@@ -53,49 +55,54 @@ record Δ³ : Type 𝓘 where
 σ₀³ p = (p .Δ³.t , p .Δ³.u) ⦃ p .Δ³.u≤t ⦄
 σ₁³ p = (p .Δ³.s , p .Δ³.u) ⦃ ≤-trans (p .Δ³.u≤t) (p .Δ³.t≤s) ⦄
 σ₂³ p = (p .Δ³.s , p .Δ³.t) ⦃ p .Δ³.t≤s ⦄
+}
+}
 
-Δ³-ext
-  : {p q : Δ³}
-  → p .Δ³.s ＝ q .Δ³.s
-  → p .Δ³.t ＝ q .Δ³.t
-  → p .Δ³.u ＝ q .Δ³.u
-  → p ＝ q
-Δ³-ext
-  {mk-tetrahedron s t u ⦃ p ⦄ ⦃ q ⦄}
-  {mk-tetrahedron .s .t .u ⦃ p' ⦄ ⦃ q' ⦄}
-  refl refl refl
-  = ap₂
-      (λ r r' → mk-tetrahedron s t u ⦃ r ⦄ ⦃ r' ⦄)
-      (≤-is-prop p p')
-      (≤-is-prop q q')
+\subtree[bak-95A4]{
+\title{The two definitions of #{Δ³} agree}
+\taxon{Lemma}
+\author{fredrikbakke}
+\date{2026-12-14}
 
-Δ³-refl
-  : {s t u : Δ¹} {p p' : t ≤ s} {q q' : u ≤ t}
-  → mk-tetrahedron s t u ⦃ p ⦄ ⦃ q ⦄ ＝ mk-tetrahedron s t u ⦃ p' ⦄ ⦃ q' ⦄
-Δ³-refl = Δ³-ext refl refl refl
+\p{
+The tetrahedron [as defined above](stt-018L) and the [inductive definition of the
+3-simplex](stt-00E1) are equivalent.
+}
+
+\agda{
+Δ^3←Δ³ : Δ³ → Δ^ 3
+Δ^3←Δ³ (mk-tetrahedron s t u) = (· :≥: s :≥: t :≥: u)
+
+Δ^3←Δ³-is-equiv : is-equiv Δ^3←Δ³
+Δ^3←Δ³-is-equiv .is-equiv.qinv .fst (· :≥: s :≥: t :≥: u)
+  = mk-tetrahedron s t u
+Δ^3←Δ³-is-equiv .is-equiv.qinv .snd .fst
+  = ~refl
+Δ^3←Δ³-is-equiv .is-equiv.qinv .snd .snd (· :≥: s :≥: t :≥: u)
+  = Δ-ext (· :≥: refl :≥: refl :≥: refl)
+Δ^3←Δ³-is-equiv .is-equiv.coherent _
+  = Δ-is-set _ _ _ _
+
+Δ³≃Δ^3 : Δ³ ≃ Δ^ 3
+Δ³≃Δ^3 = mk≃ Δ^3←Δ³ Δ^3←Δ³-is-equiv
 }
 }
 
 \subtree[stt-018T]{
 \title{The tetrahedron is a retract of the 3-cube}
-\taxon{Construction}
+\taxon{Corollary}
 \author{fredrikbakke}
 \date{2026-12-11}
 
 \agda{
+Δ³-retract-□³ : retract Δ³ (□^ 3)
+Δ³-retract-□³ = retract←equiv Δ³≃Δ^3 ∙r Δ-retract-□ {3}
+
 □³←Δ³ : Δ³ → □^ 3
-□³←Δ³ (mk-tetrahedron s t u) = ((s , t) , u)
+□³←Δ³ = Δ³-retract-□³ .fst
 
 Δ³←□³ : □^ 3 → Δ³
-Δ³←□³ ((s , t) , u)
-  = mk-tetrahedron (s ∨ t ∨ u) (t ∨ u) u
-      ⦃ ∨-≤-intror ≤-refl ⦄ ⦃ ∨-≤-intror ≤-refl ⦄
-
-Δ³-retract-□³ : retract Δ³ (□^ 3)
-Δ³-retract-□³
-  = ( □³←Δ³ , Δ³←□³
-    , ( λ (mk-tetrahedron s t u ⦃ p ⦄ ⦃ q ⦄)
-      → Δ³-ext (ap (s ∨_) (≤-max' q) ∙ ≤-max' p) (≤-max' q) refl))
+Δ³←□³ = Δ³-retract-□³ .snd .fst
 
 □³←Δ³-is-injective : is-injective □³←Δ³
 □³←Δ³-is-injective = unap←retraction (Δ³-retract-□³ .snd)
@@ -107,21 +114,26 @@ record Δ³ : Type 𝓘 where
 }
 
 \subtree[stt-018S]{
-\title{The tetrahedron forms a set}
+\title{Characterising equality in the tetrahedron}
 \taxon{Corollary}
 \author{fredrikbakke}
 \date{2026-12-11}
 
-\agda{
-Δ³-is-set : is-set Δ³
-Δ³-is-set
-  = is-truncated←retract {n = 0}
-      (Δ³-retract-□³)
-      (□-is-set {3} carrier-is-set)
+\p{Equality in the tetrahedron is given by coordinatewise equality.}
 
-instance
-  Δ³-Is-truncated : ∀ {k} → Is-truncated (𝕋←ℕ k) Δ³
-  Δ³-Is-truncated = truncation-instance 0 Δ³-is-set
+\agda{
+Δ³-ext
+  : {p q : Δ³}
+  → p .Δ³.s ＝ q .Δ³.s
+  → p .Δ³.t ＝ q .Δ³.t
+  → p .Δ³.u ＝ q .Δ³.u
+  → p ＝ q
+Δ³-ext p q r = unap-equiv Δ^3←Δ³-is-equiv (Δ-ext (· :≥: p :≥: q :≥: r))
+
+Δ³-refl
+  : {s t u : Δ¹} {p p' : t ≤ s} {q q' : u ≤ t}
+  → mk-tetrahedron s t u ⦃ p ⦄ ⦃ q ⦄ ＝ mk-tetrahedron s t u ⦃ p' ⦄ ⦃ q' ⦄
+Δ³-refl = Δ³-ext refl refl refl
 
 Δ³-path : Δ³ → Δ³ → Type 𝓘
 Δ³-path p q
@@ -136,5 +148,16 @@ instance
         (Δ³-path)
         ( ×-assoc e⁻¹ ∙e (×-path ×≃ id≃) ∙e ×-path
         ∙e embedding≃ □³←Δ³-is-embedding _ _)
+}
+
+\p{The tetrahedron forms a set.}
+
+\agda{
+Δ³-is-set : is-set Δ³
+Δ³-is-set = is-truncated←equiv {n = 0} (Δ³≃Δ^3 e⁻¹) Δ-is-set
+
+instance
+  Δ³-Is-truncated : ∀ {k} → Is-truncated (𝕋←ℕ k) Δ³
+  Δ³-Is-truncated = truncation-instance 0 Δ³-is-set
 }
 }

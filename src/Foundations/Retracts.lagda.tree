@@ -130,9 +130,19 @@ retract-Retracts-SubU R = retract-Retracts (R .fst)
 
 \agda{
 comp-retract
-  : ∀ {𝓤 𝓥 𝓦} {A : Type 𝓤} {B : Type 𝓥} {C : Type 𝓦}
+  : ∀ {𝓤 𝓥 𝓦}
+      {A : Type 𝓤} {B : Type 𝓥} {C : Type 𝓦}
     → retract A B → retract B C → retract A C
-comp-retract (i , Ri) (j , Rj) = (j ∘ i , retraction-∘ Rj Ri)
+comp-retract (i , Ri) (j , Rj)
+  = (j ∘ i , retraction-∘ Rj Ri)
+
+_∙r_
+  : ∀ {𝓤 𝓥 𝓦}
+      {A : Type 𝓤} {B : Type 𝓥} {C : Type 𝓦}
+    → retract A B → retract B C → retract A C
+_∙r_ = comp-retract
+
+infixl 15 _∙r_
 }
 }
 
@@ -184,7 +194,9 @@ module _ {𝓤 𝓥} {A : Type 𝓤} {B : Type 𝓥} where
 }
 
 \agda{
-module RetractWithFunExt (FE : FunExt-global) (open WithFunExt-global FE) where
+module RetractWithFunExt
+  (FE : FunExt-global) (open WithFunExt-global FE)
+  where
 }
 
 \subtree[stt-00HH]{
@@ -194,10 +206,9 @@ module RetractWithFunExt (FE : FunExt-global) (open WithFunExt-global FE) where
 \author{fredrikbakke}
 
 \p{
-We characterise equalities of
-[retracts](stt-00HE) #{H \colon r \circ i \sim \id} and #{H' \colon r' \circ i' \sim \id} as
-homotopies #{R \colon r \sim r'}, #{I \colon i \sim i'} together with a coherence
-#{H \sim RI \concat H'}.
+We characterise equalities of [retracts](stt-00HE) #{H \colon r \circ i \sim \id} and
+#{H' \colon r' \circ i' \sim \id} as homotopies #{R \colon r \sim r'},
+#{I \colon i \sim i'} together with a coherence #{H \sim RI \concat H'}.
 }
 
 \agda{
@@ -213,7 +224,8 @@ homotopies #{R \colon r \sim r'}, #{I \colon i \sim i'} together with a coherenc
             (htpy-is-torsorial FE (R .snd .fst))
             (_ , ~refl)
             (is-single←equiv
-              (Σ-snd-≃ λ ρ' → funext≃ ∙e Π-fam-≃ FE (λ _ → sym≃))
+              (Σ-snd-≃ (λ ρ'
+                → funext≃ ∙e Π-fam-≃ FE (λ _ → sym≃)))
               (has-singleton-fibres←is-equiv
                 (∙h-is-equiv FE ~refl)
                 (R .snd .snd))))
@@ -239,14 +251,18 @@ homotopies #{R \colon r \sim r'}, #{I \colon i \sim i'} together with a coherenc
     : {𝓤 𝓥 : Level} {A : Type 𝓤} {B : Type 𝓥}
       (R S : retract A B)
     → (R ＝ S) ≃ retract-htpy R S
-  Id≃retract-htpy R S = mk≃ retract-htpy←Id (retract-htpy-is-equiv R S)
+  Id≃retract-htpy R S
+    = mk≃
+        (retract-htpy←Id)
+        (retract-htpy-is-equiv R S)
 
   Id←retract-htpy
     : {𝓤 𝓥 : Level} {A : Type 𝓤} {B : Type 𝓥}
       {R S : retract A B}
     → retract-htpy R S
     → R ＝ S
-  Id←retract-htpy {R = R} {S = S} = _≃_.bwd (Id≃retract-htpy R S)
+  Id←retract-htpy {R = R} {S = S}
+    = _≃_.bwd (Id≃retract-htpy R S)
 }
 }
 
@@ -263,12 +279,20 @@ retract between #{P} and #{Q} induces a retract between #{\Pi_A Q} and #{\Pi_A P
 
 \agda{
   Π-retract
-    : ∀ {𝓤 𝓥 𝓦} {A : Type 𝓤} {P : A → Type 𝓥} {Q : A → Type 𝓦}
-      → (∀ a → retract (P a) (Q a)) → retract (Π A P) (Π A Q)
+    : ∀ {𝓤 𝓥 𝓦} {A : Type 𝓤}
+        {P : A → Type 𝓥} {Q : A → Type 𝓦}
+      → (∀ (a : A) → retract (P a) (Q a))
+      → retract (Π A P) (Π A Q)
   Π-retract R
     = ( (λ u a → R a .fst (u a))
       , (λ v a → R a .snd .fst (v a))
       , (λ u → funext→ (λ a → R a .snd .snd (u a))))
+
+  postcomp-retract
+    : ∀ {𝓤 𝓥 𝓦}
+        {A : Type 𝓤} {P : Type 𝓥} {Q : Type 𝓦}
+      → retract P Q → retract (A → P) (A → Q)
+  postcomp-retract R = Π-retract (λ _ → R)
 }
 }
 
@@ -283,28 +307,33 @@ module _ {𝓤 𝓥} {A : Type 𝓤} {B : Type 𝓥} where
 
   comp-retract-left-unit-htpy
     : (R : retract A B)
-    → retract-htpy (comp-retract idretract R) R
+    → retract-htpy (idretract ∙r R) R
   comp-retract-left-unit-htpy R@(s , r , rs)
-    = (~refl , ~refl , (λ a → ∙-reflr (ap id (rs a)) ∙ ap-id (rs a)))
+    = ( ~refl
+      , ~refl
+    , (λ a → ∙-reflr (ap id (rs a)) ∙ ap-id (rs a)))
 
   comp-retract-right-unit-htpy
     : (R : retract A B)
-    → retract-htpy (comp-retract R idretract) R
-  comp-retract-right-unit-htpy R = (~refl , ~refl , ~refl)
+    → retract-htpy (R ∙r idretract) R
+  comp-retract-right-unit-htpy R
+    = (~refl , ~refl , ~refl)
 
 module RetractWithFunExt' (FE : FunExt-global) where
 
   module _ {𝓤 𝓥} {A : Type 𝓤} {B : Type 𝓥} where
 
     comp-retract-left-unit
-      : (R : retract A B) → comp-retract idretract R ＝ R
+      : (R : retract A B) → idretract ∙r R ＝ R
     comp-retract-left-unit R
-      = RetractWithFunExt.Id←retract-htpy FE (comp-retract-left-unit-htpy R)
+      = RetractWithFunExt.Id←retract-htpy FE
+          (comp-retract-left-unit-htpy R)
 
     comp-retract-right-unit
-      : (R : retract A B) → comp-retract R idretract ＝ R
+      : (R : retract A B) → R ∙r idretract ＝ R
     comp-retract-right-unit R
-      = RetractWithFunExt.Id←retract-htpy FE (comp-retract-right-unit-htpy R)
+      = RetractWithFunExt.Id←retract-htpy FE
+          (comp-retract-right-unit-htpy R)
 }
 }
 
@@ -321,15 +350,19 @@ An [equivalence](stt-001U) of types induces an equivalence on
 
 \agda{
   retract-codomain-≃
-    : ∀ {𝓤 𝓥 𝓦} {X : Type 𝓤} {A : Type 𝓥} {B : Type 𝓦}
+    : ∀ {𝓤 𝓥 𝓦}
+        {X : Type 𝓤} {A : Type 𝓥} {B : Type 𝓦}
       → A ≃ B → retract X A ≃ retract X B
   retract-codomain-≃ e
-    = Σ-≃ (postcomp-≃ FE e) (λ _ → Σ-fst-≃ (precomp-≃ FE e) e⁻¹)
+    = Σ-≃
+        (postcomp-≃ FE e)
+        (λ _ → Σ-fst-≃ (precomp-≃ FE e) e⁻¹)
 
   Retracts-≃
     : ∀ {𝓤 𝓥} 𝓦 {A : Type 𝓤} {B : Type 𝓥}
       → A ≃ B → Retracts 𝓦 A ≃ Retracts 𝓦 B
-  Retracts-≃ 𝓦 e = Σ-snd-≃ (λ X → retract-codomain-≃ e)
+  Retracts-≃ 𝓦 e
+    = Σ-snd-≃ (λ X → retract-codomain-≃ e)
 }
 }
 
@@ -352,14 +385,16 @@ Retracts-equiv
   → Retracts 𝓦 A
   → Type (𝓤 ⊔ 𝓥 ⊔ 𝓦)
 Retracts-equiv (X , R) (Y , S)
-  = Σ[ e ∶ X ≃ Y ] retract-htpy R (comp-retract (retract←equiv e) S)
+  = Σ[ e ∶ X ≃ Y ] retract-htpy R (retract←equiv e ∙r S)
 
 id-Retracts-equiv
   : {𝓤 𝓥 : Level} {A : Type 𝓤}
     (R : Retracts 𝓥 A)
   → Retracts-equiv R R
-id-Retracts-equiv (_ , R@(s , r , rs)) = id≃ , (~refl , ~refl , coh) where
-  coh : coherence-retract-htpy R (comp-retract idretract R) ~refl ~refl
+id-Retracts-equiv (_ , R@(s , r , rs))
+  = id≃ , (~refl , ~refl , coh)
+  where
+  coh : coherence-retract-htpy R (idretract ∙r R) ~refl ~refl
   coh a
     = rs a                ＝⟨ sym (ap-id (rs a)) ⟩
       ap id (rs a)        ＝⟨ sym (∙-reflr (ap id (rs a))) ⟩
@@ -389,7 +424,9 @@ module RetractsWithFunExtUnivalence
   open RetractWithFunExt FE
   open WithGlobalUnivalence UA
 
-  module _ {𝓤 𝓥} {A : Type 𝓤} (R : Retracts 𝓥 A) where
+  module _
+    {𝓤 𝓥} {A : Type 𝓤} (R : Retracts 𝓥 A)
+    where
 
     Retracts-equiv-is-torsorial
       : is-torsorial (Retracts-equiv R)
@@ -425,14 +462,16 @@ module RetractsWithFunExtUnivalence
     : {𝓤 𝓥 : Level} {A : Type 𝓤}
       (R S : Retracts 𝓥 A)
     → (R ＝ S) ≃ Retracts-equiv R S
-  Id≃Retracts-equiv R S = mk≃ Retracts-equiv←Id (Retracts-equiv←Id-is-equiv R S)
+  Id≃Retracts-equiv R S
+    = mk≃ Retracts-equiv←Id (Retracts-equiv←Id-is-equiv R S)
 
   Id←Retracts-equiv
     : {𝓤 𝓥 : Level} {A : Type 𝓤}
       {R S : Retracts 𝓥 A}
     → Retracts-equiv R S
     → R ＝ S
-  Id←Retracts-equiv {R = R} {S = S} = _≃_.bwd (Id≃Retracts-equiv R S)
+  Id←Retracts-equiv {R = R} {S = S}
+    = _≃_.bwd (Id≃Retracts-equiv R S)
 }
 }
 
@@ -449,7 +488,8 @@ the inclusion of a retract.
 
 \agda{
 retract-left-factor
-  : ∀ {𝓤 𝓥 𝓦} {A : Type 𝓤} {B : Type 𝓥} {C : Type 𝓦}
+  : ∀ {𝓤 𝓥 𝓦}
+      {A : Type 𝓤} {B : Type 𝓥} {C : Type 𝓦}
     → (R : retract A C) (i : A → B) (j : B → C)
     → j ∘ i ~ R .fst → retract A B
 retract-left-factor (s , r , H) i j triangle

@@ -1,0 +1,123 @@
+\title{Standard simplices}
+\taxon{Module}
+\author{fredrikbakke}
+\date{2026-12-14}
+\import{stt-macros}
+
+\agda{
+open import Foundations.Universes
+open import Algebra.Lattice
+
+module Synthetic.Simplices
+  {𝓘} (Δ¹ : Type 𝓘) (I : Lattice Δ¹)
+  where
+
+open Lattice I renaming (0l to i0; 1l to i1)
+}
+
+\agda-imports{
+\agda{
+open import Foundations.Prelude
+open import Algebra.Lattice.Instances.Free.Inductive Δ¹ I
+open import Synthetic.Cubes Δ¹ i0 i1
+}
+}
+
+\subtree[stt-00RM]{
+\title{The canonical inclusion of the #{n}-simplex into the #{n}-cube}
+\taxon{Definition}
+\author{samueltoth}
+\contributor{fredrikbakke}
+
+\agda{
+□←Δ : {n : ℕ} → Δ^ n → □^ n
+include-Δ-n+1 : {n : ℕ} → Δ^ (suc n) → □^ n × Δ¹
+
+□←Δ {0} _ = ttᴸ
+□←Δ {suc n} = □-suc n ._≃_.fwd ∘ include-Δ-n+1
+
+include-Δ-n+1 (x :≥: i) .fst = □←Δ x
+include-Δ-n+1 p .snd = last-Δ p
+}
+}
+
+\subtree[bak-7894]{
+\title{The #{n}-simplex is a retract of the #{n}-cube}
+\taxon{Construction}
+\author{fredrikbakke}
+\date{2026-12-14}
+
+\agda{
+Δ←□-with-last : {n : ℕ} → □^ n → (i : Δ¹) → Σ[ x ∶ Δ^ n ] (i ≤ last-Δ x)
+
+Δ←□ : {n : ℕ} → □^ n → Δ¹ → Δ^ n
+Δ←□ x i = Δ←□-with-last x i .fst
+
+Δ←□-≤ : {n : ℕ} (x : □^ n) (i : Δ¹) → i ≤ last-Δ (Δ←□ x i)
+Δ←□-≤ x i = Δ←□-with-last x i .snd
+
+Δ←□×Δ¹ : {n : ℕ} → □^ n × Δ¹ → Δ^ (suc n)
+Δ←□×Δ¹ (x , i) = (Δ←□ x i :≥: i) ⦃ Δ←□-≤ x i ⦄
+
+Δ←□-with-last {0} _ _
+  = (· , ≤-top)
+Δ←□-with-last {suc n} z i
+  = let (x , j) = _≃_.bwd (□-suc n) z
+    in (Δ←□×Δ¹ (x , j ∨ i) , ∨-≤-intror ≤-refl)
+
+Δ←□-1
+  : {n : ℕ} (x : □^ n) {i : Δ¹}
+  → i ＝ i1 → Δ-path (Δ←□ x i) Δ-1
+Δ←□-1 {0} _ _ = ·
+Δ←□-1 {suc n} z refl
+  = Δ←□-1 (_≃_.bwd (□-suc n) z .fst) 1-coinit :≥: 1-coinit
+
+Δ←□×Δ¹-1
+  : {n : ℕ} (x : □^ n) → Δ-path (Δ←□×Δ¹ (x , i1)) Δ-1
+Δ←□×Δ¹-1 x = Δ←□-1 x refl :≥: refl
+
+□←Δ-retraction-witness
+  : {n : ℕ} (p : Δ^ n) (i : Δ¹)
+  → i ≤ last-Δ p
+  → Δ-path (Δ←□ (□←Δ p) i) p
+
+□←Δ-retraction-witness-suc
+  : {n : ℕ} (p : Δ^ n) {j k : Δ¹} (j≤last : j ≤ last-Δ p)
+  → k ≤ j
+  → {x : □^ n} {i : Δ¹}
+  → (x , i) ＝ (□←Δ p , j)
+  → Δ-path (Δ←□×Δ¹ (x , i ∨ k)) ((p :≥: j) ⦃ j≤last ⦄)
+
+Δ←□×Δ¹-retraction-witness
+  : {n : ℕ} (p : Δ^ (suc n)) {i : Δ¹}
+  → i ＝ last-Δ p
+  → Δ-path (Δ←□×Δ¹ (include-Δ-n+1 p .fst , i)) p
+
+□←Δ-retraction-witness · _ _ = ·
+□←Δ-retraction-witness {suc n} ((p :≥: j) ⦃ j≤last ⦄) k k≤j
+  = □←Δ-retraction-witness-suc p j≤last k≤j (_≃_.η (□-suc n) (□←Δ p , j))
+
+□←Δ-retraction-witness-suc p {j} j≤last k≤j refl
+  = Δ←□×Δ¹-retraction-witness ((p :≥: j) ⦃ j≤last ⦄) (≤-max' k≤j)
+
+Δ←□×Δ¹-retraction-witness ((p :≥: j) ⦃ j≤last ⦄) refl
+  = □←Δ-retraction-witness p j j≤last :≥: refl
+
+Δ-retract-□×Δ¹
+  : {n : ℕ} → retract (Δ^ (suc n)) (□^ n × Δ¹)
+Δ-retract-□×Δ¹ .fst
+  = include-Δ-n+1
+Δ-retract-□×Δ¹ .snd .fst
+  = Δ←□×Δ¹
+Δ-retract-□×Δ¹ .snd .snd p
+  = Δ-ext (Δ←□×Δ¹-retraction-witness p refl)
+
+Δ-retract-□ : {n : ℕ} → retract (Δ^ n) (□^ n)
+Δ-retract-□ .fst
+  = □←Δ
+Δ-retract-□ {0} .snd
+  = retraction←singleton-dom Δ⁰-is-singleton □←Δ
+Δ-retract-□ {suc n} .snd
+  = retraction-∘ (_≃_.retraction-fwd (□-suc n)) (Δ-retract-□×Δ¹ .snd)
+}
+}

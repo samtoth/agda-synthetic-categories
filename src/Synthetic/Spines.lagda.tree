@@ -11,11 +11,6 @@ open import Algebra.Lattice
 module Synthetic.Spines {𝓘} (Δ¹ : Type 𝓘) (I : Lattice Δ¹) where
 
 open Lattice I renaming (0l to i0; 1l to i1)
-import Algebra.Lattice.Instances.Polynomial as Poly
-open Poly  hiding (Δ²)
-private Δ² = Poly.Δ² I
-
-open import Axioms.UF
 }
 
 \agda-imports{
@@ -24,20 +19,12 @@ open import Foundations.Prelude
 
 open import Algebra.Lattice.Instances.Free.Inductive Δ¹ I
 
-open import Ergonomics.Extensionality
-
-open import Modalities.GlobalReflectiveSubuniverses
-
 open import Core.CanonicalPushouts
-open import Core.Joins
-open import Core.FlatteningPushouts
-open import Core.FunctorialityPushouts
-open import Core.SpanMaps
 open import Core.BipointedWedgeSums
 open import Core.WedgeSums
 
-open import Synthetic.Hom Δ¹ i0 i1
 open import Synthetic.Cubes Δ¹ i0 i1
+open import Synthetic.Simplices Δ¹ I
 }
 }
 
@@ -45,6 +32,7 @@ open import Synthetic.Cubes Δ¹ i0 i1
 \title{Spines}
 \taxon{Definition}
 \author{samueltoth}
+\contributor{fredrikbakke}
 \date{2026-01-24}
 
 \p{
@@ -59,7 +47,7 @@ definitionally equal to the bespoke definition given for the [inner horn](stt-00
 Δ¹∗∗ = mk-type∗∗ Δ¹ i0 i1
 
 Spine∗∗ : ℕ → Type∗∗ 𝓘
-Spine∗∗ 0 = mk-type∗∗ (ULift 𝓘 𝟙) (mk-lift tt) (mk-lift tt)
+Spine∗∗ 0 = mk-type∗∗ 𝟙ᴸ ttᴸ ttᴸ
 Spine∗∗ 1 = Δ¹∗∗
 Spine∗∗ (suc (suc n)) = Wedge∗∗ (Spine∗∗ (suc n)) Δ¹∗∗
 
@@ -67,46 +55,46 @@ Spine : ℕ → Type 𝓘
 Spine n = Type∗∗.Carrier (Spine∗∗ n)
 }
 
-\p{We show that there is an inclusion of the spine into the #{n}-cube, and
-that this inclusion factors through #{\Delta^n}}
+\p{
+We show that there is an inclusion of the spine into the #{n}-cube, and that this
+inclusion factors through #{\Delta^n}.
+}
 
 \agda{
 Spine-is-set : ∀ {n} → is-set (Spine n)
-Spine-is-set {0} = trunc! 0
-Spine-is-set {1} = trunc! 0
+Spine-is-set {0} = is-truncated←is-single 𝟙ᴸ-is-singleton {0}
+Spine-is-set {1} = carrier-is-set
 Spine-is-set {suc (suc n)}
   = Wedge-is-set (Spine-is-set {suc n}) carrier-is-set
-
-Spine-incl-□ : ∀ {n} → Spine n → □^ n
-Spine-incl-□ {0} = id
-Spine-incl-□ {1} = id
-Spine-incl-□ {suc (suc n)} = (Spine-incl-□ ×₁1 Δ¹) ∘ Wedge-embed
 
 Spine-incl : ∀ {n} → Spine n → Δ^ n
 Spine-top : ∀ {n} → Δ-path (Spine-incl (Type∗∗.tgt (Spine∗∗ n))) (Δ-1 {n})
 
-Spine-incl {0} s = ·
-Spine-incl {1} i = (· :≥: i)
-Spine-incl {suc (suc n)} = cogap
-  (mk-cocone
-    (λ s → Spine-incl s :≥: i0)
-    (λ i → Δ-1 :≥: i)
-    λ _ → Δ-ext (Spine-top :≥: refl))
+Spine-incl {0} _ = ·
+Spine-incl {1} = Δ-diagonal
+Spine-incl {suc (suc n)}
+  = cogap
+      ( wedge-cocone
+          (λ s → Spine-incl s :≥: i0)
+          (λ i → Δ-1 :≥: i)
+          (Δ-ext (Spine-top :≥: refl)))
 
 Spine-top {0} = ·
-Spine-top {1} = · :≥: refl
-Spine-top {suc (suc n)} = Δ-refl :≥: refl :≥: refl
+Spine-top {1} = Δ-refl
+Spine-top {suc (suc n)} = Δ-refl :≥: refl
 
 Spine-bot : ∀ {n} → Δ-path (Spine-incl (Type∗∗.src (Spine∗∗ n))) (Δ-0 {n})
 Spine-bot {0} = ·
-Spine-bot {1} = · :≥: refl
-Spine-bot {2} = · :≥: refl :≥: refl
-Spine-bot {suc (suc (suc n))} = Spine-bot :≥: refl :≥: refl
+Spine-bot {1} = Δ-refl
+Spine-bot {suc (suc n)} = Spine-bot :≥: refl
 
 Spine-incl∗∗ : ∀ n → map∗∗ (Spine∗∗ n) (Δ∗∗ n)
 Spine-incl∗∗ n .map∗∗.hom = Spine-incl
 Spine-incl∗∗ n .map∗∗.pres-src = Δ-ext Spine-bot
 Spine-incl∗∗ n .map∗∗.pres-tgt = Δ-ext Spine-top
+
+Spine-incl-□ : ∀ {n} → Spine n → □^ n
+Spine-incl-□ = □←Δ ∘ Spine-incl
 }
 }
 
@@ -118,15 +106,10 @@ Spine-incl∗∗ n .map∗∗.pres-tgt = Δ-ext Spine-top
 
 \agda{
 0-Spine-incl-is-equiv : is-equiv (Spine-incl {0})
-0-Spine-incl-is-equiv = mk-eqv
-  ((λ _ → mk-lift tt) , ~refl , (λ where · → refl))
-  (~refl)
+0-Spine-incl-is-equiv
+  = mk-eqv (const ttᴸ , ~refl , Δ⁰-is-singleton .central) ~refl
 
 1-Spine-incl-is-equiv : is-equiv (Spine-incl {1})
-1-Spine-incl-is-equiv = mk-eqv
-  ( (λ where (· :≥: i) → i)
-  , ~refl
-  , (λ where (· :≥: i) → Δ-ext (· :≥: refl)))
-  ( λ _ → Δ-is-set _ _ _ _)
+1-Spine-incl-is-equiv = Δ¹-diagonal-is-equiv
 }
 }

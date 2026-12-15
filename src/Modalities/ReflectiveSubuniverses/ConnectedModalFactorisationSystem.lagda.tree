@@ -40,14 +40,13 @@ which are connected by #{Σ}-closure.
 }
 
 \agda{
-module ConnectedModalFactorisation
-  {𝓤 𝓥 𝓜} {S : SubU (𝓤 ⊔ 𝓥) 𝓜}
-  (RS : is-reflective S) (open is-reflective RS)
-  (SΣ : is-Σ-closed S)
-  {A : Type 𝓤} {B : Type 𝓥} (f : A → B)
+module FibrewiseReflection
+  {𝓤 𝓥 𝓦} {A : Type 𝓤} {B : Type 𝓥} (f : A → B)
+  (○ : Type (𝓤 ⊔ 𝓥) → Type 𝓦)
+  (η : {X : Type (𝓤 ⊔ 𝓥)} → X → ○ X)
   where
 
-  Im : Type (𝓤 ⊔ 𝓥)
+  Im : Type (𝓥 ⊔ 𝓦)
   Im = Σ B (○ ∘ fibre f)
 
   l : A → Im
@@ -56,15 +55,30 @@ module ConnectedModalFactorisation
   r : Im → B
   r = fst
 
+  fibre-l : (x : Im) → fibre l x ≃ fibre η (snd x)
+  fibre-l = fibre-total-map-refl-fibre f (λ _ → η)
+
+  fibre-r : (b : B) → fibre r b ≃ ○ (fibre f b)
+  fibre-r = fibre-straighten (○ ∘ fibre f)
+
+module ConnectedModalFactorisation
+  {𝓤 𝓥 𝓜} {S : SubU (𝓤 ⊔ 𝓥) 𝓜}
+  (RS : is-reflective S) (open is-reflective RS)
+  (SΣ : is-Σ-closed S)
+  {A : Type 𝓤} {B : Type 𝓥} (f : A → B)
+  where
+  open FibrewiseReflection f ○ η public
+
   l-is-connected : is-connected-map' RS l
   l-is-connected x
     = tr
         (is-singleton ∘ ○)
-        (ua (fibre-total-map-refl-fibre f (λ _ → η) x e⁻¹))
+        (ua (fibre-l x e⁻¹))
         (η-is-connected' RS SΣ (snd x))
 
   r-is-modal : is-modal-map' S r
-  r-is-modal b = tr (_∈ S) (ua (fibre-straighten (○ ∘ fibre f) b e⁻¹)) ○-in-SubU
+  r-is-modal b
+    = tr (_∈ S) (ua (fibre-r b e⁻¹)) ○-in-SubU
 }
 }
 
@@ -91,18 +105,25 @@ module ConnectedModalOFS
 
   Ll : WideSubcatType 𝓤 (𝓤 ⊔ 𝓜)
   Ll .WideSubcatType.K
-    = ULift-subtype 𝓜 (mk-subtype {family = is-connected-map' RS}
+    = ULift-subtype 𝓜 (mk-subtype
+        {family = is-connected-map' RS}
         (λ _ → Π-is-prop (λ _ → is-single-is-prop)))
-  Ll .WideSubcatType.≃∈K e = mk-lift
-    (is-connected-map'←is-equiv RS (e ._≃_.fwd-is-equiv))
+  Ll .WideSubcatType.≃∈K e
+    = mk-lift
+      (is-connected-map'←is-equiv RS
+        (e ._≃_.fwd-is-equiv))
   Ll .WideSubcatType._∘∈K_ gc fc
     = mk-lift (is-connected-map'-∘ RS (unlift fc) (unlift gc))
 
   Rr : WideSubcatType 𝓤 (𝓤 ⊔ 𝓜)
-  Rr .WideSubcatType.K .Subtype.family = is-modal-map' S
-  Rr .WideSubcatType.K .Subtype.family-is-subtype _ = Π-is-prop (λ _ → ∈-is-prop S _)
-  Rr .WideSubcatType.≃∈K e = is-modal-map'←is-equiv RS (e ._≃_.fwd-is-equiv)
-  Rr .WideSubcatType._∘∈K_ gm fm = is-modal-map'-∘ {S = S} SΣ fm gm
+  Rr .WideSubcatType.K .Subtype.family
+    = is-modal-map' S
+  Rr .WideSubcatType.K .Subtype.family-is-subtype _
+    = Π-is-prop (λ _ → ∈-is-prop S _)
+  Rr .WideSubcatType.≃∈K e
+    = is-modal-map'←is-equiv RS (e ._≃_.fwd-is-equiv)
+  Rr .WideSubcatType._∘∈K_ gm fm
+    = is-modal-map'-∘ {S = S} SΣ fm gm
 
   module _
     {A B : Type 𝓤} (f : A → B)
@@ -117,7 +138,9 @@ module ConnectedModalOFS
   ofs : OFS 𝓤 (𝓤 ⊔ 𝓜)
   ofs
     = OFS←unique-lifts Ll Rr factorisation
-        (λ fc → unique-lifts←are-orthogonal ∘ connected⊥modal' RS (unlift fc))
+        ( λ fc
+          → unique-lifts←are-orthogonal
+          ∘ connected⊥modal' RS (unlift fc))
 
 open ConnectedModalOFS public using () renaming
   ( ofs to OFS←Σ-closed-reflective-subuniverse)

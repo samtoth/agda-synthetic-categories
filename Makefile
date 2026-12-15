@@ -12,7 +12,7 @@ AGDA_FLAGS ?=
 HOOK_ARGS ?= run --all-files
 EVERYTHING_INPUTS := $(shell find src -type f \( -name '*.agda' -o -name '*.lagda.tree' \) ! -name 'Everything.agda' | sort)
 
-.PHONY: help pre-commit generate-everything prepare-agda-datadir sync-forest-src typecheck benchmark-typecheck build-forest watch-agda check-port watch-forest server serve python-server check-duplicate-tree-ids list-trees assign-tree-ids-dry confirm-assign-tree-ids assign-tree-ids-no-commit assign-tree-ids clean-agda clean-forester clean
+.PHONY: help pre-commit generate-everything prepare-agda-datadir sync-forest-src dummy-index-files typecheck benchmark-typecheck build-forest watch-agda check-port watch-forest server serve python-server check-duplicate-tree-ids list-trees assign-tree-ids-dry confirm-assign-tree-ids assign-tree-ids-no-commit assign-tree-ids clean-agda clean-forester clean
 
 help:
 	@echo "Available targets:"
@@ -105,6 +105,16 @@ sync-forest-src:
 		newname=$${newname/.lagda/}; \
 		dest="$(AUTOGEN_DIR)/$$newname"; \
 		cp "$$file" "$$dest"; \
+	done
+
+dummy-index-files:
+	@mkdir -p "$(AUTOGEN_DIR)"
+	@find ./src -type d | while read -r file; do \
+	      rel=$${file#./src/}; \
+	      newname=$${rel//\//.}; \
+	      newname=$${newname}-index.tree; \
+	      dest="$(AUTOGEN_DIR)/$$newname"; \
+	      touch "$$dest"; \
 	done
 
 build-forest: $(EVERYTHING_FILE) prepare-agda-datadir prepare-forest-assets
@@ -209,7 +219,6 @@ assign-tree-ids-no-commit: check-duplicate-tree-ids check-sync-main
 	fi
 	@python3 scripts/assign_tree_ids.py --confirm $(PREFIX) src/ trees/
 
-
 assign-tree-ids: assign-tree-ids-no-commit
 	@# Commit if there are
 	@# - unstaged changes to tracked files
@@ -221,7 +230,7 @@ assign-tree-ids: assign-tree-ids-no-commit
 	   git add . && git commit -m "Re-ID trees"; \
 	fi
 
-check-forest-no-typecheck: sync-forest-src
+check-forest-no-typecheck: sync-forest-src dummy-index-files
 	@mkdir -p "$(HTML_DIR)"
 	@$(MAKE) --no-print-directory check-duplicate-tree-ids
 	@forester build

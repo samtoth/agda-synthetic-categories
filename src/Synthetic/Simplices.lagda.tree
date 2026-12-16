@@ -34,6 +34,7 @@ open import Foundations.Prelude
 open import Algebra.Lattice.Instances.Free.Inductive Δ¹ I
 open import Modalities.GlobalReflectiveSubuniverses
 open import Synthetic.Cubes Δ¹ i0 i1
+open import Synthetic.Categories.WalkingHom Δ¹ I
 }
 }
 
@@ -173,32 +174,87 @@ We have the following basic inclusion maps for this simplex. The left inclusion
 #{Δ^n_{\rm{e}} \to  Δ^{n+1}_{\rm{e}}} defines the face inclusion that avoids the
 terminal element, and the right inclusion #{Δ^n_{\rm{e}} \to  Δ^{n+1}_{\rm{e}}}
 defines the face inclusion that avoids the initial element. In particular, we have
-#{n+1} distinct points of #{Δₑ^{n}} given by \code{pt-Δₑ}.
+#{n+1} distinct points of #{Δₑ^{n}} given by \code{Δₑ-pt}.
 }
 
 \agda{
-inl-Δₑ : {n : ℕ} → Δₑ^ n → Δₑ^ (suc n)
-inl-Δₑ {0} x = i0
-inl-Δₑ {1} x u = x ∧ u
-inl-Δₑ {2} x u = x (u i0) ∧ u i1
-inl-Δₑ {suc (suc (suc n))} x u
-  = x (u ∘ inl-Δₑ {suc n}) ∧ u (const i1)
+Δₑ-ev : {n : ℕ} → Δₑ^ (suc n) → Δₑ^ n → Δ¹
+Δₑ-ev {0} x _ = x
+Δₑ-ev {suc n} x = x
 
-inr-Δₑ : {n : ℕ} → Δₑ^ n → Δₑ^ (suc n)
-inr-Δₑ {0} x = i1
-inr-Δₑ {1} x u = x ∨ u
-inr-Δₑ {2} x u = x (u i1) ∨ u i0
-inr-Δₑ {suc (suc (suc n))} x u
-  = x (u ∘ inr-Δₑ {suc n}) ∨ u (const i0)
+Δₑ-inl : {n : ℕ} → Δₑ^ n → Δₑ^ (suc n)
+Δₑ-inl {0} x = i0
+Δₑ-inl {1} x u = x ∧ u
+Δₑ-inl {2} x u = x (u i0) ∧ u i1
+Δₑ-inl {suc (suc (suc n))} x u
+  = x (u ∘ Δₑ-inl {suc n}) ∧ u (const i1)
 
-pt-Δₑ : {n : ℕ} → Fin (suc n) → Δₑ^ n
-pt-Δₑ {0} 0ᶠ = ttᴸ
-pt-Δₑ {0} (fsuc ())
-pt-Δₑ {1} 0ᶠ = i0
-pt-Δₑ {1} 1ᶠ = i1
-pt-Δₑ {1} (fsuc (fsuc ()))
-pt-Δₑ {suc (suc n)} 0ᶠ = const i0
-pt-Δₑ {suc (suc n)} (fsuc k) = inr-Δₑ (pt-Δₑ k)
+Δₑ-inr : {n : ℕ} → Δₑ^ n → Δₑ^ (suc n)
+Δₑ-inr {0} x = i1
+Δₑ-inr {1} x u = x ∨ u
+Δₑ-inr {2} x u = x (u i1) ∨ u i0
+Δₑ-inr {suc (suc (suc n))} x u
+  = x (u ∘ Δₑ-inr {suc n}) ∨ u (const i0)
+
+Δₑ-pt : {n : ℕ} → Fin (suc n) → Δₑ^ n
+Δₑ-pt {0} 0ᶠ = ttᴸ
+Δₑ-pt {0} (fsuc ())
+Δₑ-pt {1} = Δ¹-point-incl
+Δₑ-pt {suc (suc n)} 0ᶠ = const i0
+Δₑ-pt {suc (suc n)} (fsuc k) = Δₑ-inr (Δₑ-pt k)
+
+instance
+  Number-Δₑ : {n : ℕ} → Number (Δₑ^ n)
+  Number-Δₑ {n} .Number.Constraint m
+    = m <ℕ suc n
+  Number-Δₑ {n} .Number.fromNat m ⦃ h ⦄
+    = Δₑ-pt (Fin←ℕ m (suc n) h)
+}
+
+\p{We establish basic relations between these maps.}
+
+\agda{
+Δₑ-inl-pt-0
+  : {n : ℕ} (x : Δₑ^ (suc n))
+  → Δₑ-inl x 0 ＝ i0
+Δₑ-inl-pt-0 {0} x = 0-init'
+Δₑ-inl-pt-0 {1} x = 0-init'
+Δₑ-inl-pt-0 {suc (suc n)} x = 0-init'
+
+Δₑ-inr-1
+  : {n : ℕ} (x : Δₑ^ (suc (suc n)))
+  → Δₑ-inr x (const i1) ＝ i1
+Δₑ-inr-1 {0} x = 1-coinit
+Δₑ-inr-1 {suc n} x = 1-coinit
+
+Δₑ-inl-inr
+  : {n : ℕ} (x : Δₑ^ (suc n)) (u : Δₑ^ n)
+  → Δₑ-inl x (Δₑ-inr u) ＝ Δₑ-ev x u
+
+Δₑ-inr-inl
+  : {n : ℕ} (x : Δₑ^ (suc n)) (u : Δₑ^ n)
+  → Δₑ-inr x (Δₑ-inl u) ＝ Δₑ-ev x u
+
+Δₑ-inl-inr {0} x u = 1-top
+Δₑ-inl-inr {1} x u
+  = ap₂ (_∧_) (ap x 0-bottom) 1-coinit ∙ 1-top
+Δₑ-inl-inr {suc (suc n)} x u
+  = ap₂ (_∧_) (ap x (funext→ (Δₑ-inr-inl u))) (Δₑ-inr-1 u)
+  ∙ 1-top
+
+Δₑ-inr-inl {0} x u = 0-bottom
+Δₑ-inr-inl {1} x u
+  = ap₂ (_∨_) (ap x 1-top) 0-init' ∙ 0-bottom
+Δₑ-inr-inl {suc (suc n)} x u
+  = ap₂ (_∨_) (ap x (funext→ (Δₑ-inl-inr u))) (Δₑ-inl-pt-0 u)
+  ∙ 0-bottom
+
+Δₑ-inl-pt-suc
+  : {n : ℕ} (x : Δₑ^ (suc n)) (k : Fin (suc n))
+  → Δₑ-inl x (Δₑ-pt (fsuc k)) ＝ Δₑ-ev x (Δₑ-pt k)
+Δₑ-inl-pt-suc {0} x 0ᶠ = 1-top
+Δₑ-inl-pt-suc {0} x (fsuc ())
+Δₑ-inl-pt-suc {suc n} x k = Δₑ-inl-inr x (Δₑ-pt k)
 }
 }
 
@@ -211,86 +267,34 @@ pt-Δₑ {suc (suc n)} (fsuc k) = inr-Δₑ (pt-Δₑ k)
 \proof{TODO}
 
 \agda{
-Δ-interpolate-with-last
-  : {n : ℕ} (p : Δ^ (suc n)) → Δ¹
-  → Σ[ q ∶ Δ^ n ] (last-Δ p ≤ last-Δ q)
-Δ-interpolate-with-last {0} _ _ = (· , ≤-top)
-Δ-interpolate-with-last {suc n} ((p :≥: i) ⦃ h ⦄) t
-  = let (q , k) = Δ-interpolate-with-last p t
-    in ( (q :≥: (i ∨ (last-Δ p ∧ t)))
-          ⦃ ∨-UP (≤-trans h k , ∧-≤-eliml k) ⦄
-       , ∨-≤-introl ≤-refl)
+Δₑ←Δ : {n : ℕ} → Δ^ n → Δₑ^ n
+Δₑ←Δ {0} _ = ttᴸ
+Δₑ←Δ {1} p = last-Δ p
+Δₑ←Δ {suc (suc n)} (p :≥: i) u = i ∨ Δₑ-inl (Δₑ←Δ p) u
 
-Δ-interpolate : {n : ℕ} → Δ^ (suc n) → Δ¹ → Δ^ n
-Δ-interpolate p t
-  = Δ-interpolate-with-last p t .fst
-
-Δ-interpolate-1
-  : {n : ℕ} (p : Δ^ n) {i : Δ¹} (h : i ≤ last-Δ p)
-  → Δ-path (Δ-interpolate ((p :≥: i) ⦃ h ⦄) i1) p
-Δ-interpolate-1 · h = ·
-Δ-interpolate-1 ((p :≥: _) ⦃ k ⦄) {i} h
-  = Δ-interpolate-1 p k :≥: (ap (i ∨_) 1-top ∙ ≤-max h)
-
-[Δ¹^Δ]←Δ
-  : {n : ℕ} → Δ^ (suc n) → Δ^ n → Δ¹
-[Δ¹^Δ]←Δ {0} p _
-  = last-Δ p
-[Δ¹^Δ]←Δ {suc n} p
-  = Δ-uncurry ([Δ¹^Δ]←Δ ∘ Δ-interpolate p)
-
-[Δ¹^Δ]←[Δ^Δ¹]
-  : {n : ℕ} → (Δ¹ → Δ^ (suc n)) → Δ^ (suc n) → Δ¹
-[Δ¹^Δ]←[Δ^Δ¹] f = Δ-uncurry ([Δ¹^Δ]←Δ ∘ f)
-
-ev-vertices-Δ : {n : ℕ} → (Δ^ n → Δ¹) → □^ (suc n)
-ev-vertices-Δ {0} f = f ·
-ev-vertices-Δ {suc n} f
-  = □-appendl (f Δ-1) (ev-vertices-Δ (λ x → f (x :≥: i0)))
-
-□-appendl-Δ-interpolate
+compute-ev-vertices-Δₑ
   : {n : ℕ} (p : Δ^ (suc n))
-  → □-appendl ([Δ¹^Δ]←Δ p Δ-1) (□←Δ (Δ-interpolate p i0))
-  ＝ □←Δ p
-□-appendl-Δ-interpolate {0} (· :≥: i) = refl
-□-appendl-Δ-interpolate {suc n} q@((p :≥: i) ⦃ h ⦄)
-  = let
-      u = _≃_.η (□-suc n) (include-Δ-n+1 (Δ-interpolate q i0))
-    in ap₂
-        (_,_)
-        ( ap₂
-          (□-appendl)
-          (ap (λ z → [Δ¹^Δ]←Δ z Δ-1) (Δ-ext (Δ-interpolate-1 p h)))
-          (ap fst u)
-        ∙ □-appendl-Δ-interpolate p)
-        (ap snd u ∙ ap (i ∨_) 0-init' ∙ 0-bottom)
-
-compute-ev-vertices-Δ
-  : {n : ℕ} (p : Δ^ (suc n))
-  → ev-vertices-Δ ([Δ¹^Δ]←Δ p) ＝ □←Δ p
-compute-ev-vertices-Δ {0} (· :≥: i) = refl
-compute-ev-vertices-Δ {suc n} p
-  = ap
-      (□-appendl ([Δ¹^Δ]←Δ p Δ-1))
-      (compute-ev-vertices-Δ (Δ-interpolate p i0))
-  ∙ □-appendl-Δ-interpolate p
-
-Δ-retract-[Δ¹^Δ]
-  : {n : ℕ} → retract (Δ^ (suc n)) (Δ^ n → Δ¹)
-Δ-retract-[Δ¹^Δ]
-  = retract-left-factor Δ-retract-□ [Δ¹^Δ]←Δ ev-vertices-Δ compute-ev-vertices-Δ
-
-Δ-retract-[Δ^Δ¹]
-  : {n : ℕ}
-  → retract (Δ^ (suc (suc n))) (Δ¹ → Δ^ (suc n))
-Δ-retract-[Δ^Δ¹]
-  = retract-left-factor Δ-retract-[Δ¹^Δ] Δ-interpolate [Δ¹^Δ]←[Δ^Δ¹] ~refl
+  → Δₑ-ev (Δₑ←Δ p) ∘ Δₑ-pt ~ cube←□ (□←Δ p)
+compute-ev-vertices-Δₑ {0} (· :≥: i) 0ᶠ = refl
+compute-ev-vertices-Δₑ {0} p (fsuc ())
+compute-ev-vertices-Δₑ {suc n} (p :≥: i) 0ᶠ
+  = ap (i ∨_) (Δₑ-inl-pt-0 (Δₑ←Δ p)) ∙ 0-bottom
+compute-ev-vertices-Δₑ {1} ((· :≥: j :≥: i) ⦃ h ⦄) 1ᶠ
+  = ap (i ∨_) 1-top ∙ ≤-max h
+compute-ev-vertices-Δₑ {1} p (fsuc (fsuc ()))
+compute-ev-vertices-Δₑ {suc (suc n)} ((p@(_ :≥: _) :≥: i) ⦃ h ⦄) (fsuc k)
+  = ap (i ∨_) (Δₑ-inl-pt-suc (Δₑ←Δ p) k)
+  ∙ ≤-max (∨-≤-introl h)
+  ∙ compute-ev-vertices-Δₑ p k
 
 Δ-retract-Δₑ : {n : ℕ} → retract (Δ^ n) (Δₑ^ n)
 Δ-retract-Δₑ {0} = Δ-retract-□ {0}
-Δ-retract-Δₑ {1} = retract←equiv' Δ¹-diagonal≃
-Δ-retract-Δₑ {suc (suc n)}
-  = Δ-retract-[Δ¹^Δ] ∙r precomp-retract (Δ-retract-Δₑ {suc n})
+Δ-retract-Δₑ {suc n}
+  = retract-left-factor
+      (Δ-retract-□ ∙r retract←equiv (□≃cube (suc n)))
+      (Δₑ←Δ)
+      (λ x → Δₑ-ev x ∘ Δₑ-pt)
+      (funext→ ∘ compute-ev-vertices-Δₑ)
 }
 }
 

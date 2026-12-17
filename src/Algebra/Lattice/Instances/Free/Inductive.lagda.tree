@@ -29,7 +29,9 @@ open Poly
 \subtree[stt-00E1]{
 \title{Standard simplices}
 \taxon{Definition}
+\author{samueltoth}
 \contributor{ecavallo}
+\contributor{fredrikbakke}
 
 \p{Just as in the case of the [1-variable free algebra](stt-009X), we give a
 geometrically suggestive name to the underlying type of the free algebra on
@@ -86,6 +88,23 @@ last-Δ (x :≥: j) = j
 
 Δ∗∗ : ℕ → Type∗∗ 𝓘
 Δ∗∗ n = mk-type∗∗ (Δ^ n) Δ-0 Δ-1
+}
+
+\p{We also define the first coordinate of an element of #{Δ^n}.}
+
+\agda{
+first-Δ : {n : ℕ} → Δ^ n → I
+first-Δ {0} · = i0
+first-Δ {1} (· :≥: i) = i
+first-Δ {suc (suc n)} (p :≥: i) = first-Δ p
+
+last≤first-Δ
+  : {n : ℕ} (p : Δ^ (suc n))
+  → last-Δ p ≤ first-Δ p
+last≤first-Δ {0} (· :≥: i)
+  = ≤-refl
+last≤first-Δ {suc n} ((p :≥: i) ⦃ h ⦄)
+  = ≤-trans h (last≤first-Δ p)
 }
 }
 
@@ -171,7 +190,6 @@ instance
 Δ⁰-is-singleton .central · = refl
 }
 }
-
 
 \subtree[stt-00UM]{
 \title{#{Δ¹} is the base lattice}
@@ -300,6 +318,140 @@ _Δ-∨_ {suc n} (p :≥: j) (p' :≥: j') = ((p Δ-∨ p') :≥: (j ∨ j')) �
 Δ-Lattice n .Lattice._∧_ = _Δ-∧_
 Δ-Lattice n .Lattice._∨_ = _Δ-∨_
 Δ-Lattice n .Lattice.str-is-lattice = Δ-is-lattice
+}
+}
+
+\subtree[bak-D9A6]{
+\title{Determining when we're at the endpoints}
+\taxon{Lemma}
+\author{fredrikbakke}
+\date{2026-12-16}
+
+\p{
+Given an element of #{Δⁿ}, if the last coordinate is #{1} then we're at the terminal
+element of #{Δⁿ}, and if the first coordinate is #{0} then we're at the initial
+element.
+}
+
+\agda{
+Δ-1←last-Δ
+  : {n : ℕ} (p : Δ^ n)
+  → last-Δ p ＝ i1 → Δ-path p Δ-1
+Δ-1←last-Δ · _ = ·
+Δ-1←last-Δ ((p :≥: i) ⦃ h ⦄) refl
+  = Δ-1←last-Δ p (＝1←1≤ h) :≥: refl
+
+Δ-0←first-Δ
+  : {n : ℕ} (p : Δ^ n)
+  → first-Δ p ＝ i0 → Δ-path p Δ-0
+Δ-0←first-Δ {0} · _ = ·
+Δ-0←first-Δ {1} (· :≥: i) = (· :≥:_)
+Δ-0←first-Δ {suc (suc n)} p@(q :≥: i) e
+  = Δ-0←first-Δ q e
+  :≥: ＝0←≤0 (≤-trans (last≤first-Δ p) (≤←＝ e))
+}
+}
+
+\subtree[bak-83F8]{
+\title{Identities and inequalities of the diagonal inclusion #{Δ¹ \to Δⁿ}}
+\taxon{Lemma}
+\author{fredrikbakke}
+\date{2026-12-16}
+
+\agda{
+≤-last-Δ-∨-diagonal
+  : {n : ℕ} (p : Δ^ n) (i : I)
+  → i ≤ last-Δ (p Δ-∨ Δ-diagonal i)
+≤-last-Δ-∨-diagonal · i
+  = ≤-top
+≤-last-Δ-∨-diagonal (p :≥: j) i
+  = ∨-≤-intror ≤-refl
+
+first-Δ-∧-diagonal-≤
+  : {n : ℕ} (p : Δ^ n) (i : I)
+  → first-Δ (p Δ-∧ Δ-diagonal i) ≤ i
+first-Δ-∧-diagonal-≤ {0} · i
+  = ≤-bot
+first-Δ-∧-diagonal-≤ {1} (· :≥: j) i
+  = ∧-≤-elimr ≤-refl
+first-Δ-∧-diagonal-≤ {suc (suc n)} (p :≥: j) i
+  = first-Δ-∧-diagonal-≤ p i
+
+Δ-path-∨-diagonal
+  : {n : ℕ} {p q : Δ^ n} {i : I}
+  → Δ-path p q → i ≤ last-Δ q
+  → Δ-path (p Δ-∨ Δ-diagonal i) q
+Δ-path-∨-diagonal · _ = ·
+Δ-path-∨-diagonal {q = (q :≥: j) ⦃ h ⦄} (e :≥: refl) k
+  = Δ-path-∨-diagonal e (≤-trans k h) :≥: ≤-max' k
+
+Δ-path-∧-diagonal
+  : {n : ℕ} {p q : Δ^ n} {i : I}
+  → Δ-path p q → first-Δ q ≤ i
+  → Δ-path (p Δ-∧ Δ-diagonal i) q
+Δ-path-∧-diagonal {0} · _ = ·
+Δ-path-∧-diagonal {1} (· :≥: refl) k = · :≥: k
+Δ-path-∧-diagonal {suc (suc n)} {q = q} (e :≥: refl) k
+  = Δ-path-∧-diagonal e k :≥: ≤-trans (last≤first-Δ q) k
+}
+}
+
+\subtree[bak-3587]{
+\title{The outer face inclusions of the simplices}
+\taxon{Construction}
+\author{fredrikbakke}
+\date{2026-12-16}
+
+\p{The left face inclusion.}
+
+\agda{
+Δ-inl : {n : ℕ} → Δ^ n → Δ^ (suc n)
+Δ-inl p = p :≥: i0
+
+
+first-Δ-inl
+  : {n : ℕ} (p : Δ^ n)
+  → first-Δ (Δ-inl p) ＝ first-Δ p
+first-Δ-inl {0} · = refl
+first-Δ-inl {suc n} p = refl
+
+last-Δ-inl
+  : {n : ℕ} (p : Δ^ n)
+  → last-Δ (Δ-inl p) ＝ i0
+last-Δ-inl = ~refl
+}
+
+\p{The right face inclusion.}
+
+\agda{
+Δ-inr-with-last
+  : {n : ℕ} (p : Δ^ n)
+  → Σ[ q ∶ Δ^ (suc n) ] (last-Δ q ＝ last-Δ p)
+Δ-inr-with-last · = (Δ-1 , refl)
+Δ-inr-with-last ((p :≥: i) ⦃ h ⦄)
+  = let (q , e) = Δ-inr-with-last p
+    in ((q :≥: i) ⦃ ≤-trans h (≥←＝ e) ⦄ , refl)
+
+Δ-inr : {n : ℕ} → Δ^ n → Δ^ (suc n)
+Δ-inr p = Δ-inr-with-last p .fst
+
+first-Δ-inr
+  : {n : ℕ} (p : Δ^ n)
+  → first-Δ (Δ-inr p) ＝ i1
+first-Δ-inr · = refl
+first-Δ-inr (p :≥: i) = first-Δ-inr p
+
+last-Δ-inr
+  : {n : ℕ} (p : Δ^ n)
+  → last-Δ (Δ-inr p) ＝ last-Δ p
+last-Δ-inr p = Δ-inr-with-last p .snd
+}
+
+\agda{
+Δ-inl-inr
+  : {n : ℕ} (p : Δ^ n)
+  → Δ-path (Δ-inl (Δ-inr p)) (Δ-inr (Δ-inl p))
+Δ-inl-inr p = Δ-refl :≥: refl
 }
 }
 

@@ -46,13 +46,23 @@ open import Synthetic.Categories.WalkingHom Δ¹ I
 
 \agda{
 □←Δ : {n : ℕ} → Δ^ n → □^ n
-include-Δ-n+1 : {n : ℕ} → Δ^ (suc n) → □^ n × Δ¹
-
 □←Δ {0} _ = ttᴸ
-□←Δ {suc n} = □-suc n ._≃_.fwd ∘ include-Δ-n+1
+□←Δ {suc n} (p :≥: i) = mk-□-suc n (□←Δ p , i)
 
+include-Δ-n+1 : {n : ℕ} → Δ^ (suc n) → □^ n × Δ¹
 include-Δ-n+1 (x :≥: i) .fst = □←Δ x
 include-Δ-n+1 p .snd = last-Δ p
+
+□←Δ-inl
+  : {n : ℕ} → □←Δ ∘ Δ-inl {n} ~ □-incl-top ∘ □←Δ
+□←Δ-inl = ~refl
+
+□←Δ-inr
+  : {n : ℕ} → □←Δ ∘ Δ-inr {n} ~ □-appendl i1 ∘ □←Δ
+□←Δ-inr {0} · = refl
+□←Δ-inr {1} (· :≥: i) = refl
+□←Δ-inr {suc (suc n)} (p :≥: i)
+  = ap (_, i) (□←Δ-inr p)
 }
 }
 
@@ -65,57 +75,24 @@ include-Δ-n+1 p .snd = last-Δ p
 \proof{TODO}
 
 \agda{
-Δ←□-with-last
-  : {n : ℕ} → □^ n
-  → (i : Δ¹) → Σ[ x ∶ Δ^ n ] (i ≤ last-Δ x)
-Δ←□-with-last {0} _ _ = (· , ≤-top)
-Δ←□-with-last {suc n} z i
-  = let
-      (x , j) = unpack-□-suc n z
-      (p , h) = Δ←□-with-last x (j ∨ i)
-    in ((p :≥: (j ∨ i)) ⦃ h ⦄ , ∨-≤-intror ≤-refl)
+Δ←□ : {n : ℕ} → □^ n → Δ^ n
+Δ←□ {0} _ = ·
+Δ←□ {suc n} z
+  = let (x , i) = unpack-□-suc n z
+    in Δ-inl (Δ←□ x) Δ-∨ Δ-diagonal i
 
-Δ←□×Δ¹ : {n : ℕ} → □^ n × Δ¹ → Δ^ (suc n)
-Δ←□×Δ¹ (x , i)
-  = let (p , h) = Δ←□-with-last x i
-    in (p :≥: i) ⦃ h ⦄
-
-Δ-1←last-Δ
-  : {n : ℕ} (p : Δ^ n) → last-Δ p ＝ i1 → Δ-path p Δ-1
-Δ-1←last-Δ · _ = ·
-Δ-1←last-Δ ((p :≥: i) ⦃ h ⦄) refl
-  = Δ-1←last-Δ p (＝1←1≤ h) :≥: refl
-
-Δ←□×Δ¹-1
-  : {n : ℕ} (x : □^ n)
-  → Δ-path (Δ←□×Δ¹ (x , i1)) Δ-1
-Δ←□×Δ¹-1 x = Δ-1←last-Δ (Δ←□×Δ¹ (x , i1)) refl
-
-Δ←□×Δ¹-retraction-witness
-  : {n : ℕ} (p : Δ^ (suc n)) {i : Δ¹}
-  → i ＝ last-Δ p
-  → Δ-path (Δ←□×Δ¹ (include-Δ-n+1 p .fst , i)) p
-Δ←□×Δ¹-retraction-witness {0} (· :≥: i) refl
-  = · :≥: refl
-Δ←□×Δ¹-retraction-witness {1} ((· :≥: j :≥: i) ⦃ h ⦄) refl
-  = · :≥: ≤-max' h :≥: refl
-Δ←□×Δ¹-retraction-witness {suc (suc n)} ((p :≥: i) ⦃ h ⦄) refl
-  = Δ←□×Δ¹-retraction-witness p (≤-max' h) :≥: refl
-
-Δ-retract-□×Δ¹
-  : {n : ℕ} → retract (Δ^ (suc n)) (□^ n × Δ¹)
-Δ-retract-□×Δ¹
-  = ( include-Δ-n+1
-    , Δ←□×Δ¹
-    , (λ p → Δ-ext (Δ←□×Δ¹-retraction-witness p refl)))
+Δ←□-retraction-witness
+  : {n : ℕ} (p : Δ^ n) → Δ-path (Δ←□ (□←Δ p)) p
+Δ←□-retraction-witness {0} · = ·
+Δ←□-retraction-witness {1} (· :≥: i)
+  = · :≥: 0-bottom'
+Δ←□-retraction-witness {suc (suc n)} ((p :≥: i) ⦃ h ⦄)
+  = Δ-path-∨-diagonal (Δ←□-retraction-witness p) h
+  :≥: 0-bottom'
 
 Δ-retract-□ : {n : ℕ} → retract (Δ^ n) (□^ n)
-Δ-retract-□ .fst
-  = □←Δ
-Δ-retract-□ {0} .snd
-  = retraction←singleton-dom Δ⁰-is-singleton □←Δ
-Δ-retract-□ {suc n} .snd
-  = (Δ-retract-□×Δ¹ ∙r retract←equiv (□-suc n)) .snd
+Δ-retract-□
+  = (□←Δ , Δ←□ , Δ-ext ∘ Δ←□-retraction-witness)
 }
 }
 
@@ -179,8 +156,8 @@ defines the face inclusion that avoids the initial element. In particular, we ha
 
 \agda{
 Δₑ-ev : {n : ℕ} → Δₑ^ (suc n) → Δₑ^ n → Δ¹
-Δₑ-ev {0} x _ = x
-Δₑ-ev {suc n} x = x
+Δₑ-ev {0} = const
+Δₑ-ev {suc n} = id
 
 Δₑ-inl : {n : ℕ} → Δₑ^ n → Δₑ^ (suc n)
 Δₑ-inl {0} x = i0

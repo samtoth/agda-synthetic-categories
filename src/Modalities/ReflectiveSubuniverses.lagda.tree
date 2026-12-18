@@ -20,7 +20,7 @@ open import Core.PiSection
 }
 
 \subtree[stt-0040]{
-\title{Reflector}
+\title{The predicate of being a reflector}
 \taxon{Definition}
 
 \p{
@@ -33,28 +33,111 @@ equivalence for all types in #{S}.
 
 \agda{
 record is-reflector
-        {𝓤 𝓥} (S : SubU 𝓤 𝓥)
-        (A : Type 𝓤) (○A : Type 𝓤)
-        (η : A → ○A) : Type (lsuc 𝓤 ⊔ 𝓥) where
+  {𝓤 𝓥} (S : SubU 𝓤 𝓥)
+  (A : Type 𝓤) (○A : Type 𝓤)
+  (η : A → ○A) : Type (lsuc 𝓤 ⊔ 𝓥)
+  where
   constructor mk-is-rfltor
   field
     ○-in-SubU : ○A ∈ S
-    reflects : ∀ {C : Type 𝓤} → C ∈ S → is-equiv (precomp C η)
+    reflects
+      : {C : Type 𝓤}
+      → C ∈ S → is-equiv (precomp C η)
 
-  ○-rec : ∀ {C : Type 𝓤} → C ∈ S → (A → C) → (○A → C)
+  ○-rec
+    : {C : Type 𝓤} → C ∈ S → (A → C) → (○A → C)
   ○-rec cs = is-equiv.bwd (reflects cs)
 
   ○-rec-β
-    : ∀ {C : Type 𝓤} (p : C ∈ S) (f : A → C)
-      → ○-rec p f ∘ η ~ f
-  ○-rec-β p f a = happly (is-equiv.ε (reflects p) f) a
+    : {C : Type 𝓤} (p : C ∈ S) (f : A → C)
+    → ○-rec p f ∘ η ~ f
+  ○-rec-β p f a
+    = happly (is-equiv.ε (reflects p) f) a
 
   module in-SubU▹η {C : Type 𝓤} {g h} (C∈S : C ∈ S)
-    = is-equiv (prewhisker-is-equiv←ap-compose {A = A} {g = g} {h}
-                         (is-embedding←is-equiv (reflects C∈S)))
+    = is-equiv
+        (prewhisker-is-equiv←ap-compose {A = A} {g = g} {h}
+          (is-embedding←is-equiv (reflects C∈S)))
+}
 
-record Reflector {𝓤 𝓥} (S : SubU 𝓤 𝓥)
-              (A : Type 𝓤) : Type (lsuc 𝓤 ⊔ 𝓥) where
+\subtree[stt-0042]{
+\title{A subuniverse contains #{○}-modal types}
+\taxon{Theorem}
+\contributor{fredrikbakke}
+
+\p{
+In [[Modalities.HigherModalities]], we start by defining the reflectors, and say that
+a type is #{\bigcirc}-modal if the reflection map is an equivalence. In the setting
+of reflective subuniverses we have a theorem: a type is modal iff #{\eta} is an
+equivalence. In fact, it suffices to construct a retraction of #{\eta}.}
+
+\agda{
+  η-retraction←in-SubU
+    : A ∈ S → retraction η
+  η-retraction←in-SubU A∈S
+    = (○-rec A∈S id , ○-rec-β A∈S id)
+
+  η-is-equiv←retraction
+    : retraction η → is-equiv η
+  η-is-equiv←retraction (f , ret)
+    = is-equiv←qinv
+        ( f
+        , ret
+        , in-SubU▹η.bwd ○-in-SubU (η ◃h ret))
+
+  η-is-equiv←in-SubU : A ∈ S → is-equiv η
+  η-is-equiv←in-SubU A∈S
+    = η-is-equiv←retraction
+        (η-retraction←in-SubU A∈S)
+
+  in-SubU←η-is-equiv : is-equiv η → A ∈ S
+  in-SubU←η-is-equiv eq
+    = tr (_∈ S) (ua (mk≃ η eq e⁻¹)) ○-in-SubU
+}
+
+\p{We can also show that a type is in #{S} iff #{\eta_\circ} has a retraction}
+
+\agda{
+  in-SubU←η-retraction
+    : retraction η → A ∈ S
+  in-SubU←η-retraction ret
+    = in-SubU←η-is-equiv (η-is-equiv←retraction ret)
+
+  unmod : A ∈ S → ○A → A
+  unmod A∈S = η-retraction←in-SubU A∈S .fst
+}
+}
+
+\subtree[stt-00XY]{
+\title{Reflections of singletons are singletons}
+\taxon{Lemma}
+\author{fredrikbakke}
+\date{2026-09-10}
+
+\p{If a singleton has a reflection in a subuniverse, its reflection is a singleton.}
+
+\agda{
+  ○-is-singleton←is-singleton
+    : is-singleton A → is-singleton ○A
+  ○-is-singleton←is-singleton 𝐴
+    = is-single←equiv
+        (mk≃ η
+          (η-is-equiv←retraction
+            (retraction←singleton-dom 𝐴 η)))
+        (𝐴)
+}
+}
+}
+
+\subtree[bak-6104]{
+\title{The type of reflectors}
+\taxon{Definition}
+
+\agda{
+record Reflector
+  {𝓤 𝓥} (S : SubU 𝓤 𝓥)
+  (A : Type 𝓤) : Type (lsuc 𝓤 ⊔ 𝓥)
+  where
   constructor mk-rfltor
   field
     ○ : Type 𝓤
@@ -70,90 +153,15 @@ is-reflector-subtype-equiv
     → (Subtype-equiv S K)
     → is-reflector S A ○A η
     → is-reflector K A ○A η
-is-reflector-subtype-equiv A {○A} {η} eq rfl = lem where
-  open is-reflector rfl
-
-  lem : is-reflector _ A ○A η
-  lem .is-reflector.○-in-SubU = eq ○A .fst ○-in-SubU
-  lem .is-reflector.reflects ck = reflects (eq _ .snd ck)
-}
-}
-
-\subtree[stt-0042]{
-\title{A subuniverse contains #{○}-modal types}
-\taxon{Theorem}
-
-\p{
-In [[Modalities.HigherModalities]], we start by defining the reflectors, and say that
-a type is #{\bigcirc}-modal if the reflection map is an equivalence. In the setting
-of reflective subuniverses we have a theorem: a type is modal iff #{\eta} is an
-equivalence. In fact, it suffices to construct a retraction of #{\eta}.}
-
-\agda{
-module _
-  {𝓤 𝓥} {S : SubU 𝓤 𝓥}
-  {A : Type 𝓤} (RA : Reflector S A)
-  (open Reflector RA)
+is-reflector-subtype-equiv A {○A} {η} eq rfl
+  = lem
   where
 
-  η-retraction←in-SubU : A ∈ S → retraction η
-  η-retraction←in-SubU a∈S
-    = (bwd id , happly (ε id)) where open is-equiv (reflects a∈S)
-
-  η-is-equiv←retraction : retraction η → is-equiv η
-  η-is-equiv←retraction (f , ret)
-    = is-equiv←qinv (f , ret , in-SubU▹η.bwd ○-in-SubU (η ◃h ret))
-
-  η-is-equiv←in-SubU : A ∈ S → is-equiv η
-  η-is-equiv←in-SubU a∈S
-    = η-is-equiv←retraction (η-retraction←in-SubU a∈S)
-
-  in-SubU←η-is-equiv : is-equiv η → A ∈ S
-  in-SubU←η-is-equiv eq
-    = tr (_∈ S) (ua (mk≃ η eq e⁻¹)) ○-in-SubU
-}
-
-\p{We can also show that a type is in #{S} iff #{\eta_\circ} has a retraction}
-
-\agda{
-in-SubU←η-retraction
-  : ∀ {𝓤 𝓥} {S : SubU 𝓤 𝓥}
-      {A : Type 𝓤}
-      (RA : Reflector S A)
-    → retraction (RA .Reflector.η)
-    → A ∈ S
-in-SubU←η-retraction RA ρ = in-SubU←η-is-equiv RA (η-is-equiv←retraction RA ρ)
-
-unmod : ∀ {𝓤 𝓥} {S : SubU 𝓤 𝓥}
-          {A : Type 𝓤}
-          (RA : Reflector S A)
-          (open Reflector RA)
-        → A ∈ S
-        → ○ → A
-unmod RA = fst ∘ η-retraction←in-SubU RA
-}
-}
-
-\subtree[stt-00XY]{
-\taxon{Lemma}
-\title{Reflections of singletons are singletons}
-\author{fredrikbakke}
-\date{2026-09-10}
-
-\p{If a singleton has a reflection in a subuniverse, its reflection is a singleton.}
-
-\agda{
-○-is-singleton←is-singleton
-  : ∀ {𝓤 𝓥} {S : SubU 𝓤 𝓥} {A : Type 𝓤}
-      (RA : Reflector S A)
-    → is-singleton A
-    → is-singleton (Reflector.○ RA)
-○-is-singleton←is-singleton RA H
-  = is-single←equiv
-      (mk≃
-        (Reflector.η RA)
-        (η-is-equiv←retraction RA (retraction←singleton-dom H (Reflector.η RA))))
-      (H)
+  lem : is-reflector _ A ○A η
+  lem .is-reflector.○-in-SubU
+    = eq ○A .fst (is-reflector.○-in-SubU rfl)
+  lem .is-reflector.reflects ck
+    = is-reflector.reflects rfl (eq _ .snd ck)
 }
 }
 
@@ -163,7 +171,9 @@ unmod RA = fst ∘ η-retraction←in-SubU RA
 \p{A subuniverse is reflective if it has all reflectors.}
 
 \agda{
-record is-reflective {𝓤 𝓥} (S : SubU 𝓤 𝓥) : Type (lsuc 𝓤 ⊔ 𝓥) where
+record is-reflective
+  {𝓤 𝓥} (S : SubU 𝓤 𝓥) : Type (lsuc 𝓤 ⊔ 𝓥)
+  where
   constructor mk-reflective
   field
     ○ : Type 𝓤 → Type 𝓤
@@ -177,12 +187,38 @@ record is-reflective {𝓤 𝓥} (S : SubU 𝓤 𝓥) : Type (lsuc 𝓤 ⊔ 𝓥
   open R public
 
   module ▹η {A} {B} {g h}
-    = is-equiv (prewhisker-is-equiv←ap-compose {g = g} {h}
-                         (is-embedding←is-equiv (reflects {A = B} (○-in-SubU {A}))))
+    = is-equiv
+        (prewhisker-is-equiv←ap-compose {g = g} {h}
+          (is-embedding←is-equiv
+            (reflects {A = B} (○-in-SubU {A}))))
 
   reflector : ∀ (A : Type 𝓤) → Reflector S A
   reflector A = mk-rfltor (○ A) η η-is-reflector
+}
 
+\subtree[stt-006L]{
+\title{Modal types are closed under identity}
+\taxon{Lemma}
+\contributor{fredrikbakke}
+\date{2025-06-25}
+
+\agda{
+  η＝-retraction
+    : {A : Type 𝓤} {x y : A}
+    → A ∈ S → retraction (η: (x ＝ y))
+  η＝-retraction A∈S
+    = ( in-SubU▹η.bwd A∈S id
+      , happly (in-SubU▹η.ε A∈S id))
+
+  ＝-in-SubU
+    : {A : Type 𝓤} {x y : A}
+    → A ∈ S → (x ＝ y) ∈ S
+  ＝-in-SubU A∈S
+    = in-SubU←η-retraction (η＝-retraction A∈S)
+}
+}
+
+\agda{
 is-reflective-subtype-equiv
   : ∀ {𝓤 𝓥 𝓥'} {S : SubU 𝓤 𝓥} {K : SubU 𝓤 𝓥'}
     → (Subtype-equiv S K)
@@ -196,32 +232,6 @@ is-reflective-subtype-equiv {S = S} eq rfl
        eq
        η-is-reflector)
     where open is-reflective rfl
-}
-}
-
-\subtree[stt-006L]{
-\date{2025-06-25}
-\title{Modal types are closed under identity}
-\taxon{Lemma}
-
-\agda{
-η＝-retraction
-  : ∀ {𝓤 𝓥} {A : Type 𝓤} {x y : A} {S : SubU 𝓤 𝓥}
-      (RS : is-reflective S)
-    → A ∈ S
-    → retraction (is-reflective.η RS {x ＝ y})
-η＝-retraction RS a
-  = (in-SubU▹η.bwd a id , happly (in-SubU▹η.ε a id))
-    where open is-reflective RS
-
-＝-in-SubU
-  : ∀ {𝓤 𝓥} {A : Type 𝓤} {x y : A} {S : SubU 𝓤 𝓥}
-      (RS : is-reflective S)
-    → A ∈ S
-    → (x ＝ y) ∈ S
-＝-in-SubU {x = x} {y} RS a
-  = in-SubU←η-retraction (reflector (x ＝ y)) (η＝-retraction RS a)
-    where open is-reflective RS
 }
 }
 
@@ -263,9 +273,13 @@ module ModalInduction
   where opaque
 
   ind
-    : ∀ {A : Type 𝓤} {P : ○ A → Type 𝓤} (P∈S : ∀ a → P a ∈ S)
+    : ∀ {A : Type 𝓤} {P : ○ A → Type 𝓤}
+        (P∈S : ∀ a → P a ∈ S)
       → (Π A (P ∘ η)) → Π (○ A) P
-  ind {A} {P} ps f = Π←section (f' , ▹η.bwd secη) module ind where
+  ind {A} {P} ps f
+    = Π←section (f' , ▹η.bwd secη)
+    module ind
+    where
     f'' : A → Σ (○ A) P
     f'' a = (η a , f a)
 
@@ -276,7 +290,8 @@ module ModalInduction
     secη = fst ◃h ○-rec-β _ _
 
   ind-β
-    : ∀ {A : Type 𝓤} {P : ○ A → Type 𝓤} (P∈S : ∀ a → P a ∈ S)
+    : ∀ {A : Type 𝓤} {P : ○ A → Type 𝓤}
+        (P∈S : ∀ a → P a ∈ S)
       → (f : Π A (P ∘ η)) → ind P∈S f ∘ η ~ f
   ind-β {A} {P} PS f a
     = tr P (▹η.bwd secη (η a)) (snd (f' (η a)))
@@ -303,29 +318,34 @@ HigherModality←SubU {𝓤} {S = S} rfl cls
   mod : HigherModality 𝓤
   mod .○_ A = S.○ A
   mod .η = S.η
-  mod .ind   P f = ModalInduction.ind   rfl cls (λ _ → S.○-in-SubU) f
-  mod .ind-β P f = ModalInduction.ind-β rfl cls (λ _ → S.○-in-SubU) f
+  mod .ind   P
+    = ModalInduction.ind   rfl cls (λ _ → S.○-in-SubU)
+  mod .ind-β P
+    = ModalInduction.ind-β rfl cls (λ _ → S.○-in-SubU)
   mod .＝-○-is-modal
-    = η-is-equiv←retraction (S.reflector _) (η＝-retraction rfl S.○-in-SubU)
+    = S.η-is-equiv←retraction
+        (S.η＝-retraction S.○-in-SubU)
 
 HigherModality←SubU-modal-types
   : ∀ {𝓤 𝓥} {S : SubU 𝓤 𝓥} (Sref : is-reflective S)
       (SΣ : is-Σ-closed S)
     → (A : Type 𝓤)
-    → HigherModality.is-modal (HigherModality←SubU Sref SΣ) A
+    → HigherModality.is-modal
+        (HigherModality←SubU Sref SΣ)
+        (A)
     → A ∈ S
-HigherModality←SubU-modal-types {𝓤} {S = S} rfl cls A
-  = in-SubU←η-is-equiv (is-reflective.reflector rfl A)
+HigherModality←SubU-modal-types rfl _ _
+  = is-reflective.in-SubU←η-is-equiv rfl
 
 HigherModality←SubU-modal-types'
-  : ∀ {𝓤 𝓥} {S : SubU 𝓤 𝓥} (Sref : is-reflective S)
+  : ∀ {𝓤 𝓥} {S : SubU 𝓤 𝓥}
+      (Sref : is-reflective S)
       (SΣ : is-Σ-closed S)
     → (A : Type 𝓤)
     → A ∈ S
     → HigherModality.is-modal (HigherModality←SubU Sref SΣ) A
-HigherModality←SubU-modal-types' {𝓤} {S = S} rfl cls A
-  = η-is-equiv←in-SubU (reflector A)
-  where open is-reflective rfl
+HigherModality←SubU-modal-types' rfl _ _
+  = is-reflective.η-is-equiv←in-SubU rfl
 }
 }
 
@@ -341,14 +361,20 @@ module HigherModalityReflectiveSubuniverse
   where
 
   modal-subuniverse : SubU 𝓤 𝓤
-  modal-subuniverse = mk-subtype {family = is-modal} (λ _ → is-equiv-is-prop)
+  modal-subuniverse
+    = mk-subtype
+        {family = is-modal}
+        (λ _ → is-equiv-is-prop)
 
-  modal-reflective : is-reflective modal-subuniverse
+  modal-reflective
+    : is-reflective modal-subuniverse
   modal-reflective = mk-reflective ○_ η
     (mk-is-rfltor ○-is-modal precomp-unit-is-equiv)
 
   modal-Σ-closed : is-Σ-closed modal-subuniverse
   modal-Σ-closed am bm
-    = ModalInstances.○-Σ-closed M ⦃ mk-modal am ⦄ ⦃ mk-modal (bm _) ⦄
+    = ModalInstances.○-Σ-closed M
+        ⦃ mk-modal am ⦄
+        ⦃ mk-modal (bm _) ⦄
 }
 }

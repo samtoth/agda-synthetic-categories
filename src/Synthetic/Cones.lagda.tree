@@ -1,0 +1,235 @@
+\title{Synthetic cones}
+\taxon{Module}
+\author{samueltoth}
+\date{2026-09-29}
+\import{stt-macros}
+
+\agda{
+open import Foundations.Universes
+open import Algebra.Lattice
+
+module Synthetic.Cones
+  {𝓘} (Δ¹ : Type 𝓘) (I : Lattice Δ¹)
+  where
+
+open import Axioms.FunExt
+
+open Lattice I renaming (0l to i0; 1l to i1)
+open import Algebra.Lattice.Instances.Polynomial hiding (Δ²)
+private Δ² = Algebra.Lattice.Instances.Polynomial.Δ² I
+}
+
+\agda-imports{
+\agda{
+open import Foundations.Prelude hiding (Cone)
+
+open import Ergonomics.Extensionality
+
+open import Modalities.GlobalReflectiveSubuniverses
+
+open import Core.ArrowMorphisms
+open import Core.Slices
+open import Core.CartesianSquares
+
+open import Synthetic.Hom Δ¹ i0 i1
+open Homᵈ
+open import Synthetic.Boundaries Δ¹ I
+open import Synthetic.Slices Δ¹ I
+open import Synthetic.Categories.Comma Δ¹ I
+open import Synthetic.Categories.NaturalTransformations Δ¹ I
+}
+}
+
+\subtree[tot-B1CE]{
+\title{Cone types}
+\taxon{Definition}
+\author{samueltoth}
+\date{2026-09-29}
+
+\p{Given a diagram #{\phi \colon \mathcal{K} \to A}, the type of #{D}-shaped \em{cones}
+at some element #{a : A} is given by a natural transformation #{\const_a \Rightarrow D}.
+We write #{A_{/\phi}} for the type consisting of a point and a cone over that point.
+This type comes with a canonical projection to #{A} which we call the \em{apex} map.}
+
+\agda{
+module _ {𝓤 𝓚} {A : Type 𝓤} {K : Type 𝓚} (ϕ : K → A) where
+
+  Cone-over : A → Type (𝓘 ⊔ 𝓤 ⊔ 𝓚)
+  Cone-over a = ∀ (k : K) → Hom A a (ϕ k)
+
+  Cone : Type (𝓘 ⊔ 𝓤 ⊔ 𝓚)
+  Cone = Σ A Cone-over
+
+  apex←Cone : Cone → A
+  apex←Cone = fst
+}
+}
+
+\subtree[tot-AA23]{
+\title{The apex map as a base change}
+\taxon{Lemma}
+
+\p{The apex map #{A_{/ϕ} \to A} is a base change of the slice map
+#{(A^\mathcal{K})_{/ϕ} \to A^{\mathcal{K}}} along the diagonal map.}
+
+\agda{
+module _ {𝓤 𝓚} {A : Type 𝓤} {K : Type 𝓚} (ϕ : K → A) where
+
+  Slice-proj←apex : Arrow-map (apex←Cone ϕ) (Slice-proj: ϕ)
+  Slice-proj←apex .Arrow-map.top
+    = postcomp (Cone ϕ)
+        (λ x → x .snd .hom , x .snd .hom1)
+        (total-map (λ _ → Hom←Nat))
+  Slice-proj←apex .Arrow-map.bot = const
+  Slice-proj←apex .Arrow-map.comm (a , h) = sym (funext→ (hom0 ∘ h))
+
+  opaque
+    apex-base-change-of-Slice-proj : is-cartesian Slice-proj←apex
+    apex-base-change-of-Slice-proj a
+      = is-equiv-∘~
+          (λ where (_ , refl) → fibre-path→ (refl , ∙-reflr _ ∙ sym-sym))
+          (eqv ._≃_.fwd-is-equiv)
+          (fibre-is-equiv←Slice-equiv
+            (mk-slice-equiv {q = fst} (Σ-snd-≃ λ _ → Nat≃Hom e⁻¹) ~refl)
+            (a))
+      where
+
+      eqv : fibre (fst: λ a → Hom (K → A) (const a) ϕ) a ≃ fibre (Slice-proj: ϕ) (const a)
+      eqv ._≃_.fwd ((a , h) , refl) = ((h .hom , h .hom1) , h .hom0)
+      eqv ._≃_.fwd-is-equiv .is-equiv.qinv .fst ((f , p) , q)
+        = ((a , mk-hom f q p) , refl)
+      eqv ._≃_.fwd-is-equiv .is-equiv.qinv .snd .fst (_ , refl) = refl
+      eqv ._≃_.fwd-is-equiv .is-equiv.qinv .snd .snd = ~refl
+      eqv ._≃_.fwd-is-equiv .is-equiv.coherent (_ , refl) = refl
+}
+}
+
+\subtree[tot-2A5I]{
+\taxon{Lemma}
+\title{Cone types as comma types}
+
+\p{For any map #{\phi : K \to A}, the cone #{A_{/\phi}} is equivalent to the
+comma type of the span #{A \to A^K \leftarrow \{\phi\}}.}
+
+\agda{
+Cone-directed-cone
+  : ∀ {𝓤 𝓥} {A : Type 𝓤} {K : Type 𝓥}
+      (ϕ : K → A)
+    → directed-cone (mk-cospan (K → A) (const: A K) (point ϕ)) (Cone ϕ)
+Cone-directed-cone F .directed-cone.p (a , _) = a
+Cone-directed-cone F .directed-cone.q = !
+Cone-directed-cone F .directed-cone.filler (_ , α) = Hom←Nat α
+
+Cone-has-up-comma
+  : ∀ {𝓤 𝓥} {C : Type 𝓤} {I : Type 𝓥} (F : I → C)
+    → up-comma (Cone-directed-cone F)
+Cone-has-up-comma F
+  = is-equiv-∘
+      eqv
+      (postcomp-equiv
+        (is-total-equiv←is-fibrewise-equiv (λ _ → bwd-is-equiv Nat≃Hom)))
+  where
+
+  eqv : is-equiv (directed-cone-map (mk-directed-cone fst ! snd))
+  eqv .is-equiv.qinv .fst cone x = (cone .directed-cone.p x , cone .directed-cone.filler x)
+  eqv .is-equiv.qinv .snd .fst = ~refl
+  eqv .is-equiv.qinv .snd .snd = ~refl
+  eqv .is-equiv.coherent = ~refl
+}
+}
+
+\subtree[tot-BZC1]{
+\title{Identity types of cones}
+
+\agda{
+Cone-Id
+  : ∀ {𝓤 𝓥} {C : Type 𝓤} {I : Type 𝓥} {F : I → C}
+    → Cone F → Cone F → Type (𝓘 ⊔ 𝓤 ⊔ 𝓥)
+Cone-Id a b
+  = Σ[ p ∶ (a .fst ＝ b .fst) ]
+       (∀ i → Hom-pathᵈ p refl (a .snd i) (b .snd i))
+
+Cone-Id-refl
+  : ∀ {𝓤 𝓥} {C : Type 𝓤} {I : Type 𝓥} {F : I → C}
+    → (p : Cone F) → Cone-Id p p
+Cone-Id-refl a = (refl , λ _ → Hom-pathᵈ-refl)
+
+opaque
+  Cone-Id-is-torsorial
+    : ∀ {𝓤 𝓥} {C : Type 𝓤} {I : Type 𝓥} {F : I → C}
+      → (F : Cone F) → is-torsorial (Cone-Id F)
+  Cone-Id-is-torsorial F
+    = is-singleton-structure←parts
+        Sing-is-singleton
+        (_ , refl)
+        (SingS-is-single ⦃ IdS-Π ⦃ Hom-IdSᵈ ⦄ ⦄ _)
+
+instance
+  Cone-IdS
+    : ∀ {𝓤 𝓥} {C : Type 𝓤} {I : Type 𝓥} {F : I → C}
+      → Identity-system (Cone F) (𝓘 ⊔ 𝓤 ⊔ 𝓥)
+  Cone-IdS .Identity-system.IdS = Cone-Id
+  Cone-IdS .Identity-system.IdS←Id refl = Cone-Id-refl _
+  Cone-IdS .Identity-system.IdS←Id-is-equiv a
+    = fundamental-Id _ (Cone-Id-is-torsorial a) _
+
+opaque
+  Cone-Id→
+    : ∀ {𝓤 𝓥} {C : Type 𝓤} {I : Type 𝓥} {F : I → C}
+      → {x y : Cone F}
+      → Cone-Id x y → x ＝ y
+  Cone-Id→ = Id←IdS ⦃ Cone-IdS ⦄
+
+  Cone-Id-is-equiv
+    : ∀ {𝓤 𝓥} {C : Type 𝓤} {I : Type 𝓥} {F : I → C}
+      → {x y : Cone F}
+      → is-equiv (Cone-Id→ {x = x} {y})
+  Cone-Id-is-equiv
+    = is-equiv⁻¹ (Cone-IdS .Identity-system.IdS←Id-is-equiv _ _)
+
+  Cone-Id-ap-fst
+    : ∀ {𝓤 𝓥} {C : Type 𝓤} {I : Type 𝓥} {F : I → C} {a b : Cone F}
+      → (p : Cone-Id a b) → ap fst (Cone-Id→ p) ＝ fst p
+  Cone-Id-ap-fst
+    = IdSJ ⦃ Cone-IdS ⦄
+        (λ x → ap fst (Id←IdS (x .snd)) ＝ fst (x .snd))
+        (ap (ap fst) (Id←IdS←Id refl))
+}
+}
+
+\subtree[tot-110C]{
+\title{Cones and slice types}
+\taxon{Lemma}
+
+\p{The cone of a point #{C_{/c}} is equivalent to the slice #{C_{/c}}.}
+
+\agda{
+Cone-point≃Slice
+  : ∀ {𝓤} {A : Type 𝓤} (a : A)
+    → Cone (point a) ≃ Slice a
+Cone-point≃Slice a = Σ-snd-≃ (λ b → unit-UP≃) ∙e Slice-hom-repr≃ a
+}
+}
+
+\subtree[tot-1101]{
+\title{Functoriality of cones at a fixed type}
+\taxon{Lemma}
+\author{samueltoth}
+\date{2026-09-26}
+
+\p{Fixing a type #{A}, the under type former determines a functor from
+#{\Type_{/A} \to \Type}.}
+
+\agda{
+Cone₁
+  : ∀ {𝓤 𝓚 𝓚'} {A : Type 𝓤}
+      {K : Type 𝓚} {p : K → A}
+      {K' : Type 𝓚'} {q : K' → A}
+      (t : Slice-map q p)
+    → Cone p → Cone q
+Cone₁ {p = p} {q = q} (f , H)
+  = total-map λ a
+      → postcomp-Π (λ k' → adjust-hom refl (H k'))
+      ∘ precomp-Π (λ k → Hom _ a (p k)) f
+}
+}

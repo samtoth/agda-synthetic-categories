@@ -1,0 +1,105 @@
+\title{Free Accessible Reflective Subuniverses}
+\author{markwilliams}
+\date{2026-12-20}
+\taxon{Module}
+\import{stt-macros}
+
+\agda{
+module Modalities.FreeAccessible where
+
+open import Axioms.UF
+}
+
+\agda-imports{
+\agda{
+open import Foundations.Prelude
+open import Modalities.ReflectiveSubuniverses
+open import Modalities.GlobalReflectiveSubuniverses
+open import Modalities.Instances.Localisation
+open import Modalities.ModalEquivalences
+}
+}
+
+\subtree[wil-0000]{
+\title{Free Accessible Reflective Subuniverses}
+\author{markwilliams}
+\date{2026-11-29}
+\taxon{Definition}
+
+\p{
+Given a [subuniverse](stt-003Z) #{S}, we define a large accessible reflective
+subuniverse containing it, by localising at all #{S}-equivalences. This is a
+maximal such extension in the sense that all reflective subuniverses containing
+#{S} are contained within it.
+}
+
+\agda{
+module FreeAccessible {𝓤 𝓥} (S : SubU 𝓤 𝓥) where
+  U : gRSubU (𝓥 ⊔ lsuc 𝓤 ⊔_)
+  U = Local-gRSubU
+        {I = Σ[ A ∶ Type 𝓤 ]
+             Σ[ B ∶ Type 𝓤 ]
+             Σ[ f ∶ (A → B) ]
+               small-up-modal-equiv S f}
+        (fst ∘ snd ∘ snd)
+
+  module U = gRSubU U
+
+  contains-S : {X : Type 𝓤} → X ∈ S → X ∈ U.S
+  contains-S p (A , B , f , f-eq) = f-eq p
+
+  Free-contains-all-reflective :
+    ∀ (K : SubU 𝓤 𝓥)
+      (K-is-reflective : is-reflective K)
+    → (∀ (X : Type 𝓤) → X ∈ S → X ∈ K)
+    → ∀ (X : Type 𝓤)  → X ∈ U.S → X ∈ K
+  Free-contains-all-reflective K K-is-reflective S≤K X X∈U
+    = K.in-SubU←η-retraction
+        (g , happly (is-equiv.ε (X∈U (X , K.○ X , K.η , η-is-S-equiv)) id))
+    where
+      module K = is-reflective K-is-reflective
+
+      η-is-S-equiv : small-up-modal-equiv S (K.η: X)
+      η-is-S-equiv A∈S = K.R.reflects (S≤K _ A∈S)
+
+      g : K.○ X → X
+      g = is-equiv.bwd (X∈U (X , K.○ X , K.η: X , η-is-S-equiv)) id
+
+  open U public
+}
+
+\p{
+If #{S} is already reflective, then the reflectors of #{S} and of the free
+accessible extension agree on small types, making this the canonical extension
+of #{S}. This completes \citet{Remark 2.30}{RSS20}, which leaves the question of
+agreement on small types unresolved.
+}
+
+\agda{
+module _
+  {𝓤 𝓥 : Level}
+  (S : SubU 𝓤 𝓥)
+  (S-is-reflective : is-reflective S)
+  (let module S = is-reflective S-is-reflective)
+  (let module FS = FreeAccessible S)
+  where
+
+  FreeAccessible-agrees :  ∀ (X : Type 𝓤) → S.○ X ≃ FS.○ X
+  FreeAccessible-agrees X = mk≃ f (is-equiv←qinv (g , gf , fg))
+    where
+      η-is-FS-equiv : small-up-modal-equiv FS.S (S.η: X)
+      η-is-FS-equiv U∈S = U∈S (X , ((S.○ X) , (S.η , S.reflects )))
+
+      f : S.○ X → FS.○ X
+      f = is-equiv.bwd (η-is-FS-equiv {U = (FS.○ X)} (FS.○-in-SubU)) (FS.η: X)
+
+      g : FS.○ X → S.○ X
+      g = FS.○-rec (FS.contains-S S.○-in-SubU) S.η
+
+      gf : g ∘ f ~ id
+      gf = S.▹η.bwd (ap g ∘ happly (is-equiv.ε (η-is-FS-equiv FS.○-in-SubU) FS.η))
+
+      fg : f ∘ g ~ id
+      fg = FS.▹η.bwd (happly (is-equiv.ε (η-is-FS-equiv FS.○-in-SubU) FS.η))
+}
+}

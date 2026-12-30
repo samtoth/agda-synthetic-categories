@@ -131,10 +131,23 @@ module Tiny
       → ⟨♭| ((I → Γ) → A)⟩ → ⟨♭| (Γ → √ A) ⟩
   transpose = is-equiv.bwd √-is-tiny-str
 
+  transpose-crisp
+    : ∀ {@♭ 𝓤 𝓥} {@♭ Γ : Type 𝓤} {@♭ A : Type 𝓥}
+      → @♭ ((I → Γ) → A) → Γ → √ A
+  transpose-crisp f = ε♭ (transpose (mod♭ f))
+
   untranspose
     : ∀ {@♭ 𝓤 𝓥} {@♭ Γ : Type 𝓤} {@♭ A : Type 𝓥}
       → (Γ → √ A) → ((I → Γ) → A)
   untranspose f = ε√ ∘ postcomp I f
+
+  transpose-crisp-ε
+    : ∀ {@♭ 𝓤 𝓥} {@♭ Γ : Type 𝓤} {@♭ A : Type 𝓥}
+      → (@♭ f : (I → Γ) → A)
+      → untranspose (transpose-crisp f) ＝ f
+  transpose-crisp-ε f
+    = sym (ε♭-natural {f = untranspose} (transpose (mod♭ f)))
+    ∙ ap ε♭ (is-tiny.ε (mod♭ f))
 
   √-tiny≃
     : ∀ {@♭ 𝓤 𝓥} {@♭ Γ : Type 𝓤} {@♭ A : Type 𝓥}
@@ -166,7 +179,7 @@ module Tiny
     : ∀ {@♭ 𝓤 𝓥} {@♭ Γ : Type 𝓤} {@♭ A : Type 𝓥}
         {@♭ f : ((I → Γ) → A)} {@♭ g : Γ → √ A}
       → ⟨♭| (untranspose g) ＝ f ⟩
-      → ⟨♭| g ＝ ε♭ (transpose (mod♭ f)) ⟩
+      → ⟨♭| g ＝ transpose-crisp f ⟩
   transpose-unique {g = g}
     = ♭-map (ap ε♭ ∘ transpose-unique' {g = mod♭ g}) ∘ ap♭' mod♭
 
@@ -247,7 +260,7 @@ module Tiny
   transpose-const-naturality
     : ∀ {@♭ 𝓤 𝓥} {@♭ A : Type 𝓤} {@♭ Γ : Type 𝓥}
         {@♭ a : A} {x : Γ}
-      → ε♭ (transpose (mod♭ (const a))) x ＝ ε♭ (transpose (mod♭ (const a))) tt
+      → transpose-crisp (const a) x ＝ transpose-crisp (const a) tt
   transpose-const-naturality {a = a} {x}
       = happly (ap ε♭ (transpose-context-naturality ! (mod♭ (const a)))) x
       ∙ happly (ε♭-natural (transpose (mod♭ (const a)))) x
@@ -301,9 +314,7 @@ right adjoint it suffices to prove #{I \to \sqrt{\empty}}, so to prove
       → untranspose {Γ = Γ} {A} ∘ postcomp _ (ε♭ (√₁ f))
       ＝ postcomp _ (ε♭ f) ∘ untranspose
   untranspose-naturality {Γ = Γ} {A} (mod♭ f)
-    = ap ((_∘ postcomp I) ∘ postcomp (I → Γ))
-       ( sym (ε♭-natural (transpose (mod♭ (f ∘ ε√))))
-       ∙ ap ε♭ (is-tiny.ε (mod♭ (f ∘ ε√))))
+    = ap ((_∘ postcomp I) ∘ postcomp (I → Γ)) (transpose-crisp-ε (f ∘ ε√))
 
   opaque
     √₁-∘
@@ -538,12 +549,36 @@ just those of #{A} itself.}
         (is-♭-equiv-∘
           √-is-tiny-str
           (is-♭-equiv←is-equiv (point-is-equiv)))
+}
 
-  √point : ∀ {@♭ 𝓤} {@♭ A : Type 𝓤} → @♭ A → 𝟙 → √ A
-  √point a = ε♭ (transpose (mod♭ (const a)))
+\p{We give an explicit description of the inverse map as a special case of the
+transpose of the constant map, a function that takes a crisp point of #{A} to a
+map #{\Gamma \to A_I} for any crisp type #{\Gamma}.}
 
-  const-√ : ∀ {@♭ 𝓤} {@♭ A : Type 𝓤} → @♭ A → √ A
-  const-√ a = √point a tt
+\agda{
+  const-√
+    : ∀ {@♭ 𝓤 𝓥} {@♭ A : Type 𝓤} {@♭ Γ : Type 𝓥}
+      → @♭ A → (Γ → √ A)
+  const-√ a = transpose-crisp (const a)
+
+  point-√ : ∀ {@♭ 𝓤} {@♭ A : Type 𝓤} → @♭ A → 𝟙 → √ A
+  point-√ = const-√
+
+  incl-√ : ∀ {@♭ 𝓤} {@♭ A : Type 𝓤} → @♭ A → √ A
+  incl-√ a = point-√ a tt
+
+  incl-√-crisp-section-of-proj-√
+    : ∀ {@♭ 𝓤} {@♭ A : Type 𝓤} (@♭ a : A) → proj-√ (incl-√ a) ＝ a
+  incl-√-crisp-section-of-proj-√ a = happly (transpose-crisp-ε (const a)) _
+
+  compute-bwd-proj-√-is-♭-equiv
+    : ∀ {@♭ 𝓤} {@♭ A : Type 𝓤} (@♭ a : A)
+      → is-equiv.bwd (proj-√-is-♭-equiv {A = A}) (mod♭ a)
+      ＝ mod♭ (incl-√ a)
+  compute-bwd-proj-√-is-♭-equiv a = unap-equiv (proj-√-is-♭-equiv)
+    ( is-equiv.ε proj-√-is-♭-equiv (mod♭ a)
+    ∙ ap♭ mod♭ (sym (incl-√-crisp-section-of-proj-√ a)))
+
 }
 }
 
@@ -559,7 +594,7 @@ a crisp point #{b :^♭ B}, then there is an equivalence:
 ##{(\Pi_{a : A} \fibre{\textsf{point}_I(b)}{\bar{f}(a)})
 \simeq (\Pi_{x : A^I} b = f(x))\nsp{,}}
 
-where #{\bar{f}} denotes the transpose of #{f}, and #{\txtsf{point}_I} is the
+where #{\bar{f}} denotes the transpose of #{f}, and #{\textsf{point}_I} is the
 map #{\modflat{A} \to A_I} constructed in \ref{tot-DSKO}.
 }
 
@@ -571,7 +606,7 @@ map #{\modflat{A} \to A_I} constructed in \ref{tot-DSKO}.
     where
 
     fibre-√point
-      : ((x : A) → fibre (√point b) (ε♭ (transpose (mod♭ f)) x))
+      : ((x : A) → fibre (point-√ b) (transpose-crisp f x))
       → ((x : I → A) → b ＝ f x)
     fibre-√point
       = happly
@@ -579,8 +614,7 @@ map #{\modflat{A} \to A_I} constructed in \ref{tot-DSKO}.
           ( sym (ε♭-natural (transpose (mod♭ (const b)))
           ∙ ap untranspose (funext→ (λ a → transpose-const-naturality {x = a})))
           ∙ ap ε♭ (is-tiny.ε (mod♭ (const b)))  )
-          ( sym (ε♭-natural {f = untranspose} (transpose (mod♭ f)))
-          ∙ ap ε♭ (is-tiny.ε (mod♭ f)))
+          (transpose-crisp-ε f)
       ∘ ap untranspose
       ∘ funext→
       ∘ postcomp-Π (λ x → Σ-𝟙 ._≃_.fwd)
@@ -602,7 +636,7 @@ map #{\modflat{A} \to A_I} constructed in \ref{tot-DSKO}.
                   (postcomp-Π-is-equiv (λ x → Σ-𝟙 ._≃_.fwd-is-equiv)))))
 
     fibre-√point≃
-      : ⟨♭| ((x : A) → fibre (√point b) (ε♭ (transpose (mod♭ f)) x)) ⟩
+      : ⟨♭| ((x : A) → fibre (point-√ b) (transpose-crisp f x)) ⟩
       ≃ ⟨♭| ((x : I → A) → b ＝ f x) ⟩
     fibre-√point≃ = mk≃ (♭-map fibre-√point) fibre-√point-is-♭-equiv
 }

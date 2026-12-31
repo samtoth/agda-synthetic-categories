@@ -12,6 +12,7 @@ module Foundations.PropExt where
 \agda{
 open import Foundations.Universes
 open import Foundations.Singletons
+open import Foundations.UnitUP
 open import Foundations.Sigma
 open import Foundations.SigmaProperties
 open import Foundations.Functions
@@ -30,6 +31,9 @@ open import Foundations.SingletonProp
 open import Foundations.Unit
 open import Foundations.Empty
 open import Foundations.Bool
+open import Foundations.PropClosure
+open import Foundations.WeakFunExt
+open import Foundations.UniverseLifts
 }
 }
 
@@ -121,30 +125,52 @@ PropExt←Univalence {𝓤} FE uu pp qq
 \author{samueltoth}
 
 \agda{
-module PropExt (FE : FunExt-global) (UA : Univalence) where
+module PropExt (FE : FunExt-global) (PE : ∀ {𝓤} → PropExt 𝓤) where
 
-  Prop-IdS : ∀ {𝓤} → Identity-system (Prop 𝓤) 𝓤
-  Prop-IdS .Identity-system.IdS (P , _) (Q , _) = P ↔ Q
-  Prop-IdS .Identity-system.IdS←Id refl = (id , id)
-  Prop-IdS {𝓤} .Identity-system.IdS←Id-is-equiv (A , ap)
-    = fundamental-Id _ lem _ where
-    lem : is-torsorial (λ (B , _) → A ↔ B)
-    lem
-      = is-single←equiv
-          ( ( Σ-assoc
-            ∙e Σ-snd-≃ (λ B
-              → Σ-snd-≃ (λ bp
-              → mk≃ _ (PropExt←Univalence FE UA ap bp) e⁻¹))
-            ∙e Σ-snd-≃ (λ a → ×-swap)
-            ∙e Σ-＝singl'
-          ) e⁻¹)
-          (mk-singl ap (is-prop-is-prop FE ap))
+  iff-is-torsorial
+    : ∀ {𝓤} (A : Prop 𝓤) → is-torsorial (λ B → A .fst ↔ B .fst)
+  iff-is-torsorial (A , ap)
+    = is-single←equiv
+        ( ( Σ-assoc
+          ∙e Σ-snd-≃ (λ B
+            → Σ-snd-≃ (λ bp
+            → mk≃ _ (PE ap bp) e⁻¹))
+          ∙e Σ-snd-≃ (λ a → ×-swap)
+          ∙e Σ-＝singl'
+        ) e⁻¹)
+        (mk-singl ap (is-prop-is-prop FE ap))
+
+  instance
+    Prop-IdS : ∀ {𝓤} → Identity-system (Prop 𝓤) 𝓤
+    Prop-IdS .Identity-system.IdS (P , _) (Q , _) = P ↔ Q
+    Prop-IdS .Identity-system.IdS←Id p = (tr fst p , tr fst (sym p))
+    Prop-IdS {𝓤} .Identity-system.IdS←Id-is-equiv A
+      = fundamental-Id _ (iff-is-torsorial A) _
 
   Prop-ext→ : ∀ {𝓤} {A B : Prop 𝓤} → A .fst ↔ B .fst → A ＝ B
   Prop-ext→ = Identity-system.Id←IdS Prop-IdS
 
   Prop-ua→ : ∀ {𝓤} {A B : Prop 𝓤} → A .fst ≃ B .fst → A ＝ B
   Prop-ua→ = Prop-ext→ ∘ logical←equiv
+
+  module _  {𝓤} (A : Prop 𝓤) where
+    tr-at-Prop-𝟙-is-equiv
+      : is-equiv (tr fst {a = Prop-𝟙} {b = A})
+    tr-at-Prop-𝟙-is-equiv
+      = is-equiv-∘
+          (singleton-fst-is-equiv
+            (λ _ → weak-funext←funext FE
+              (λ _ → 𝟙ᴸ-is-singleton)))
+          (Identity-system.IdS←Id-is-equiv Prop-IdS Prop-𝟙 A)
+
+    tr-at-Prop-𝟙≃ : (Prop-𝟙 ＝ A) ≃ (𝟙ᴸ → A .fst)
+    tr-at-Prop-𝟙≃ ._≃_.fwd = tr fst
+    tr-at-Prop-𝟙≃ ._≃_.fwd-is-equiv = tr-at-Prop-𝟙-is-equiv
+
+    [Equal-Prop-𝟙]-repr≃ : (Prop-𝟙 ＝ A) ≃ A .fst
+    [Equal-Prop-𝟙]-repr≃
+      = UnitUPWithFunExt.sing-UP≃ FE 𝟙ᴸ-is-singleton
+      ∘e tr-at-Prop-𝟙≃
 }
 }
 
